@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Human Distance Console</title>
+<link rel="artifact-thumbnail" href="thumb.jpg">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@600&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+/* Layout: the map fills the whole first screen; instrument panels float over it (title top-left, word cloud top-centre, three Sankeys down the right edge). Click anywhere = new origin, map warps into time. Single dark look on purpose. */
+:root{
+  --bg:#050505; --ink:#f1f1ec; --dim:#8d8d87; --faint:#3a3a37; --rule:rgba(241,241,236,.62); --glass:rgba(0,0,0,.84);
+  --car:#ff7a2f; --transit:#45a8ff; --walk:#d9d36a; --far:#ff5547; --near:#4aa3ff; --mid:#b8b8b2;
+  --mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,"Noto Sans SC","PingFang SC","Microsoft YaHei",monospace;
+  --zh:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  color-scheme:dark;
+}
+html,body{background:var(--bg);color:var(--ink)}
+body{font-family:var(--mono);font-size:12px;line-height:1.45;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px 28px}
+*{box-sizing:border-box}
+button{font:inherit;color:inherit;background:rgba(0,0,0,.6);border:1px solid var(--faint);padding:3px 8px;cursor:pointer;letter-spacing:.04em}
+button:hover{border-color:var(--rule)}
+button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.35;cursor:not-allowed}
+button:focus-visible{outline:1px solid var(--car);outline-offset:2px}
+.panel{border:1px solid var(--rule);background:var(--glass);display:flex;flex-direction:column;min-width:0;min-height:0}
+.cap{padding:5px 9px 7px;font-size:10.5px;line-height:1.35}
+.cap b{display:block;font-weight:700;font-size:11px}
+.cap span{color:var(--dim)}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--faint);flex-wrap:wrap}
+.ph h2{margin:0;font-size:11.5px;letter-spacing:.1em;font-weight:700}
+.ph h2 em{font-style:normal;color:var(--dim);font-family:var(--zh);letter-spacing:.03em;font-weight:400;margin-left:6px}
+.ph .row{display:flex;gap:3px}
+.ph button{font-size:10.5px;padding:2px 6px}
+.fill{flex:1;min-height:0;position:relative}
+.fill>canvas,.fill>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+/* top bar */
+.top{max-width:1880px;margin:0 auto 10px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.brand{font-weight:700;letter-spacing:.08em;font-size:14px}
+.brand small{font-family:var(--zh);color:var(--dim);font-weight:400;letter-spacing:.12em;margin-left:8px;font-size:11px}
+.pages{display:flex;gap:0}
+.pages button{padding:6px 14px;font-size:12px;letter-spacing:.08em}
+.top .btnrow{margin:0}
+/* page 1: full-bleed map, click-driven panels overlaid on the right */
+.stage{position:relative;max-width:1880px;margin:0 auto;height:max(calc(100vh - 70px),820px);border:1px solid var(--rule);overflow:hidden;background:#000}
+.map{position:absolute;inset:0;touch-action:none;cursor:crosshair}
+.map canvas{position:absolute;inset:0;width:100%;height:100%}
+.f{position:absolute}
+.p-title{left:1.6%;top:2.5%;width:min(31%,520px);padding:12px 14px}
+.p-title h1{margin:0;font-size:clamp(17px,1.5vw,24px);letter-spacing:.06em;line-height:1.15}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:1px 14px;margin:8px 0 0}
+.kv dt{color:var(--dim)} .kv dd{margin:0;font-variant-numeric:tabular-nums}
+.btnrow{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.btnrow button{font-size:11px;padding:3px 7px}
+.hint{left:1.6%;top:46%;font-family:var(--zh);font-size:13px;letter-spacing:.08em;color:var(--ink);pointer-events:none;text-shadow:0 0 6px #000,0 0 2px #000}
+.hint small{display:block;color:var(--dim);font-size:11px;letter-spacing:.02em}
+.p-loc{left:1.6%;bottom:2.5%;min-width:270px;padding:10px 12px 0}
+.p-loc .kv{grid-template-columns:auto auto;justify-content:end;font-size:14px;gap:2px 16px;margin:0}
+.p-legend{left:calc(1.6% + 290px);bottom:2.5%;padding:8px 10px;font-size:10.5px;color:var(--dim)}
+.sw{display:inline-block;width:14px;height:9px;margin-right:4px;vertical-align:-1px}
+.rightcol{right:1.2%;top:2.5%;bottom:2.5%;width:36%;display:grid;gap:10px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,.7fr) minmax(0,1.9fr);grid-template-areas:"reach reach" "hist cell" "gsv gsv"}
+.p-reach{grid-area:reach}.p-hist{grid-area:hist}.p-cell{grid-area:cell}.p-gsv{grid-area:gsv}
+.reach{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:10px 4px 2px}
+.reach div{padding:0 8px;border-left:1px solid var(--faint)}
+.reach div:first-child{border-left:0}
+.reach .t{color:var(--dim);font-size:10.5px}
+.reach .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+.reach .a{color:var(--dim);font-size:10.5px;font-variant-numeric:tabular-nums}
+.reach .bar{height:5px;margin:5px 0 2px}
+.readout{margin:0;padding:10px 10px 4px;display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-variant-numeric:tabular-nums;align-content:start;overflow:auto}
+.readout dt{color:var(--dim)} .readout dd{margin:0;text-align:right}
+.busy{position:absolute;left:34%;top:50%;transform:translate(-50%,-50%);font-size:11px;color:var(--dim);display:none;background:#000;padding:4px 8px;border:1px solid var(--faint)}
+.note{font-family:var(--zh);font-size:11px;color:var(--car);margin-top:6px;min-height:1em}
+.gsvmap{position:relative;flex:1;min-height:120px}
+.gsvmap canvas{position:absolute;inset:0;width:100%;height:100%}
+.segbars{padding:6px 10px 0;display:grid;gap:3px;font-size:10px}
+.segbars .r{display:grid;grid-template-columns:58px 1fr 32px;gap:6px;align-items:center}
+.segbars .t{height:7px;background:var(--faint);position:relative}
+.segbars .t i{position:absolute;left:0;top:0;bottom:0;background:var(--ink)}
+.segbars .t u{position:absolute;top:-2px;bottom:-2px;width:1px;background:var(--car)}
+.vsum{padding:8px 10px 6px;border-bottom:1px solid var(--faint);display:grid;gap:5px;font-size:11px}
+.vsum .line{font-family:var(--zh);color:var(--ink)}
+.meter{display:grid;grid-template-columns:52px 1fr 52px;gap:6px;align-items:center;font-size:10px;color:var(--dim);font-family:var(--zh)}
+.meter .tr{height:6px;background:linear-gradient(90deg,var(--near),var(--faint) 50%,var(--far));position:relative;opacity:.85}
+.meter .tr i{position:absolute;top:-4px;width:2px;height:14px;background:var(--ink)}
+.meter span:last-child{text-align:right}
+.vlist{overflow:auto;padding:0;max-height:30%;flex:none;border-top:1px solid var(--faint)}
+.vsk{flex:1;min-height:170px;position:relative}.vsk svg{position:absolute;inset:0;width:100%;height:100%}
+.vsk text{pointer-events:none}
+.vbar{display:flex;gap:4px;flex-wrap:wrap;align-items:center;font-size:10px;color:var(--dim)}
+.vbar button{font-size:10px;padding:1px 6px}
+.vhead{display:grid;grid-template-columns:1fr 1fr 1fr;font-size:10px;color:var(--dim);padding:4px 10px 0;font-family:var(--zh)}
+.vhead span:nth-child(2){text-align:center}.vhead span:last-child{text-align:right}
+.post{padding:7px 10px;border-bottom:1px solid #1d1d1b;font-family:var(--zh);font-size:11.5px;line-height:1.5}
+.post .m{font-family:var(--mono);font-size:10px;color:var(--dim);display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:2px}
+.chip{border:1px solid currentColor;padding:0 4px;font-size:9.5px;line-height:15px}
+.post mark{background:none;color:var(--car)}
+.post .ev{color:var(--dim);font-style:italic;font-size:10.5px}
+.dw{grid-column:1/-1}.dw .two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0}.dw .two>div{border-right:1px solid var(--faint)}.dw .two>div:last-child{border-right:0}.dw svg{display:block;width:100%;height:270px}
+@media (max-width:900px){.dw .two{grid-template-columns:minmax(0,1fr)}.dw .two>div{border-right:0;border-bottom:1px solid var(--faint)}}
+/* page 2: city profile */
+.profile{max-width:1880px;margin:0 auto;display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.profile .head{grid-column:1/-1;border:1px solid var(--rule);padding:14px 16px;display:flex;flex-wrap:wrap;gap:8px 30px;align-items:baseline}
+.profile .head h1{margin:0;font-size:clamp(20px,2vw,30px);letter-spacing:.06em}
+.profile .head h1 small{font-family:var(--zh);color:var(--dim);font-weight:400;font-size:.55em;margin-left:10px;letter-spacing:.1em}
+.profile .head p{margin:0;font-family:var(--zh);font-size:13px;flex:1;min-width:260px}
+.c-cloud{grid-column:span 2;grid-row:span 2}
+.c-cloud .fill{flex:1;min-height:380px}
+.c-sk{grid-column:span 4/span 4}
+.sks{grid-column:1/-1;display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.sks .panel .fill{height:440px;flex:none}
+.media{position:relative;aspect-ratio:4/3;background:#111;overflow:hidden}
+.media img{width:100%;height:100%;object-fit:cover;display:block}
+.tabs{position:absolute;left:8px;top:8px;display:flex;gap:4px}
+.tabs button{font-size:10.5px}
+.sq{aspect-ratio:1/1;position:relative}
+.sq canvas{position:absolute;inset:0;width:100%;height:100%}
+.strip{grid-column:1/-1}
+.strip .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.city{border:0;border-right:1px solid var(--faint);padding:10px 10px 12px;text-align:left;display:block;width:100%;background:none}
+.city:last-child{border-right:0}
+.city[aria-pressed="true"]{background:#161614;color:var(--ink)}
+.city .n{font-size:13px;font-weight:700;letter-spacing:.06em}
+.city .zh{font-family:var(--zh);color:var(--dim);margin-left:6px;font-weight:400}
+.bar{height:6px;background:var(--faint);margin:3px 0 6px;position:relative}
+.bar i{position:absolute;left:0;top:0;bottom:0}
+.city .l{display:flex;justify-content:space-between;font-size:10.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+.city .l b{color:var(--ink);font-weight:500}
+footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;line-height:1.6;font-family:var(--zh)}
+.tip{position:fixed;pointer-events:none;background:#000;border:1px solid var(--rule);padding:4px 7px;font-size:11px;white-space:nowrap;display:none;z-index:9;font-family:var(--zh)}
+
+@media (max-width:1180px){
+  .stage{height:auto;overflow:visible;border:0;background:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+  .map{position:relative;grid-column:1/-1;aspect-ratio:1/1;border:1px solid var(--rule);background:#000;order:1}
+  .f{position:relative;left:auto!important;top:auto!important;bottom:auto!important;right:auto!important;width:auto!important}
+  .p-title{grid-column:1/-1;order:0;width:auto}
+  .hint{display:none}
+  .p-loc{order:2;min-width:0}.p-legend{order:2}
+  .rightcol{grid-column:1/-1;order:3;grid-template-rows:auto 220px 560px}
+  .profile{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .c-cloud{grid-column:1/-1;grid-row:auto}
+  .sks{grid-template-columns:minmax(0,1fr)}
+  .sks .panel .fill{height:360px}
+}
+@media (max-width:640px){
+  .stage{grid-template-columns:minmax(0,1fr)}
+  .p-loc,.p-legend{grid-column:1/-1}
+  .rightcol{grid-template-columns:minmax(0,1fr);grid-template-areas:"reach" "hist" "gsv" "cell";grid-template-rows:auto 200px 600px auto}
+  .reach{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:10px}
+  .profile{grid-template-columns:minmax(0,1fr)}
+  .strip .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.city{border-bottom:1px solid var(--faint)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="top">
+  <div class="brand">HUMAN DISTANCE<small>人与人之间的距离</small></div>
+  <div class="pages" role="group" aria-label="页面"><button id="pgMap" aria-pressed="true">时间地图 TIME MAP</button><button id="pgCity" aria-pressed="false">城市画像 CITY</button></div>
+  <div class="btnrow" id="cityBtns" role="group" aria-label="选择城市"></div>
+</div>
+
+<div class="stage" id="pageMap">
+  <div class="map" id="map"><canvas id="base"></canvas><canvas id="over"></canvas><div class="busy" id="busy">计算中…</div></div>
+
+  <div class="f panel p-title">
+    <h1 id="kTitle">—</h1>
+    <dl class="kv">
+      <dt>TIME</dt><dd>08:00 AM · 早高峰出发</dd>
+      <dt>LOCAL</dt><dd id="kLocal">—</dd>
+      <dt>ORIGIN</dt><dd id="kOrigin">—</dd>
+    </dl>
+    <div class="btnrow" role="group" aria-label="出行方式">
+      <button id="mCar" aria-pressed="true">开车</button><button id="mWalk" aria-pressed="false">步行</button><button id="mTr" aria-pressed="false">公交（仅市中心）</button>
+    </div>
+    <div class="btnrow"><button id="bSpace">还原地图</button><button id="bCentre">回到市中心</button></div>
+    <div class="note" id="note"></div>
+  </div>
+
+  <div class="f hint">点击任意一点，地图实时扭曲<small>以你点的位置为起点，离它的远近换成要花的分钟</small></div>
+
+  <div class="f panel p-loc">
+    <dl class="kv"><dt>LNG</dt><dd id="lng">—</dd><dt>LAT</dt><dd id="lat">—</dd><dt id="lModeL">开车</dt><dd id="lMode">—</dd></dl>
+    <div class="cap" style="padding-inline:0"><b>Location 光标位置</b><span>移动看读数 · 点击设起点 · 滚轮缩放 · 拖动平移</span></div>
+  </div>
+  <div class="f panel p-legend" id="legend"></div>
+
+  <div class="f rightcol">
+    <div class="panel p-reach">
+      <div class="reach" id="reach"></div>
+      <div class="cap"><b>Reach 从起点出发能到多少人</b><span id="reachCap">250 m 格子人口 · 早 8 点</span></div>
+    </div>
+    <div class="panel p-hist">
+      <div class="fill"><svg id="hist" viewBox="0 0 240 150" preserveAspectRatio="none"></svg></div>
+      <div class="cap"><b>Travel-time Histogram 出行时间分布</b><span id="histCap">—</span></div>
+    </div>
+    <div class="panel p-gsv">
+      <div class="ph"><h2>NEARBY VOICES<em>附近的人：和谁 → 做什么 → 在哪</em></h2><div class="row"><button id="vUnk" aria-pressed="false" title="去掉没说是谁 / 没说做什么的帖子">只看说清楚的</button></div></div>
+      <div class="vsum" id="vsum"></div>
+      <div class="vhead"><span>和谁 WHO</span><span>做什么 DOING</span><span>在哪 PLACE</span></div>
+      <div class="vsk"><svg id="vsk"></svg></div>
+      <div class="vlist" id="vlist"></div>
+      <div class="cap"><b>Geotagged Posts 带坐标的评论 / 微博</b><span id="vCap">—</span></div>
+    </div>
+    <div class="panel p-cell">
+      <dl class="readout fill" id="cell"></dl>
+      <div class="cap"><b>Cell Metadata 格子读数</b><span>光标所在 250 m 格子 · OSM / Overture</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="profile" id="pageCity" hidden>
+  <div class="head"><h1 id="pTitle">—</h1><p id="find"></p></div>
+  <div class="panel c-cloud">
+    <div class="ph"><h2>WORD CLOUD<em id="cloudTitle">城市特色词云</em></h2>
+      <div class="row" role="group" aria-label="词云类型"><button id="cDist" aria-pressed="true">特色词</button><button id="cNear" aria-pressed="false">距离词</button></div></div>
+    <div class="fill"><canvas id="cloud"></canvas></div>
+    <div class="cap" id="cloudCap"></div>
+  </div>
+  <div class="panel">
+    <div class="sq"><svg id="algo" viewBox="0 0 220 150" preserveAspectRatio="xMidYMid meet" style="position:absolute;inset:0;width:100%;height:100%"></svg></div>
+    <div class="cap"><b>Social Distance 社会距离 v6</b><span>Z交通 + Z停留（v6 补判）+ Z心理 · 七城 z 分数</span></div>
+  </div>
+  <div class="panel">
+    <div class="sq"><svg id="words" style="position:absolute;inset:0;width:100%;height:100%"></svg></div>
+    <div class="cap"><b>Label Annotation 城市特色词</b><span>加权 log-odds 前 12 · 橙 = 与 Sankey 情境对应</span></div>
+  </div>
+  <div class="panel">
+    <div class="media"><img id="street" alt="AI 生成的街道样张" src="img/nyc_move.jpg">
+      <div class="tabs" role="group" aria-label="样张类型"><button data-k="move" aria-pressed="true">交通</button><button data-k="stay" aria-pressed="false">停留</button><button data-k="mind" aria-pressed="false">心理</button></div>
+    </div>
+    <div class="cap"><b>Street Sample 街道样张</b><span id="streetCap">—</span></div>
+  </div>
+  <div class="panel">
+    <div class="media" style="background:#000"><canvas id="fg" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
+    <div class="cap"><b>Figure-ground 图底关系</b><span>Overture 建筑 2026-11 · 市中心周边 1.4 km</span></div>
+  </div>
+  <div class="sks">
+    <div class="panel p-sk" data-t="交通"><div class="ph"><h2>交通<em class="skn"></em></h2></div><div class="fill"><svg></svg></div><div class="cap skd"></div></div>
+    <div class="panel p-sk" data-t="停留时间"><div class="ph"><h2>停留时间<em class="skn"></em></h2></div><div class="fill"><svg></svg></div><div class="cap skd"></div></div>
+    <div class="panel p-sk" data-t="心理"><div class="ph"><h2>心理<em class="skn"></em></h2></div><div class="fill"><svg></svg></div><div class="cap skd"></div></div>
+  </div>
+  <div class="dw panel">
+    <div class="ph"><h2>DWELL 停留补判 v6<em>七城同一筛法 · 每城抽 1000 句 AI 判（规则经 Vivi 审核修订）· 一起待久 = 近，等人久 = 远</em></h2></div>
+    <div class="two"><div><svg id="dwP"></svg></div><div><svg id="dwS"></svg></div></div>
+    <div class="cap"><b>左：等人占比 = 等人 /（等人 + 一起待），横线 = 95% 区间</b><span>右：社会距离 v3 → v6（灰点 → 彩点）· 标签为 AI 判定，人工审核进行中</span></div>
+  </div>
+  <div class="strip panel">
+    <div class="ph"><h2>SEVEN CITIES<em>早 8 点从市中心出发，30 分钟能到的面积（km²）与社会距离 · 点击切换城市</em></h2></div>
+    <div class="grid" id="strip"></div>
+  </div>
+</div>
+<footer>
+数据全部来自 Human Distance 项目已有产出。开车：OSM 路网限速，乘以每城 Google Routes（周二 8:00）/ 高德 8:00（上海）实测校准系数，加 5 分钟取车停车和到路网的步行，上限为直接步行时间；从市中心出发时用 poi/car_iso 里的校准格网，点别处时在浏览器里用同一套路网和系数实时计算（与校准格网的中位差 0.1–0.7 分钟）。步行：直线 × 1.3 绕路系数，4.5 km/h。公交：官方 GTFS 工作日门到门（上海为高德公交规划），目前只有从市中心出发的结果。建筑 Overture 2026-11-18；词云和 Sankey 来自 social/sankey_x_wordcloud_2026-11-27（细分 Sankey 为 AI 逐句标注，映射待审）；街道样张为 Higgsfield AI 生成图，按社会距离 v6 的 Z 值选档，不是实拍；附近的人在说什么：六城为 Google Places 店评中关键词命中、AI 判定与路程或人际有关的评论，上海为 2025 微博签到关键词命中（去掉噪音词）及其中 AI 打分的样本。社会距离 v6：停留层换成 2026-11-28 七城同一筛法补判（每城 1000 句，AI 判定，规则经 Vivi 审核修订，人工审核进行中）。时间扭曲：保持每段路相对起点的方向，把离起点的距离换成出行时间（60 分钟 = 12 km）。
+</footer>
+<div class="tip" id="tip"></div>
+
+<script>
+const CITIES=[
+ {id:'nyc',ab:'NYC',tz:'America/New_York'},{id:'berlin',ab:'BER',tz:'Europe/Berlin'},{id:'shanghai',ab:'SHA',tz:'Asia/Shanghai'},
+ {id:'toronto',ab:'TOR',tz:'America/Toronto'},{id:'la',ab:'LA',tz:'America/Los_Angeles'},{id:'seattle',ab:'SEA',tz:'America/Los_Angeles'},{id:'edinburgh',ab:'EDI',tz:'Europe/London'}];
+const GSV_NOTE={shanghai:'上海 25k 张 · Mask2Former / Mapillary Vistas · 橙线 = 全城均值，白条 = 离光标最近的一张',
+ toronto:'多伦多已下载 13,960 个全景，还没跑分割 · 图中为采样点',nyc:'曼哈顿 36k 点（本地图像包），还没跑分割 · 图中为采样点',
+ berlin:'采样点已备好，图像未下载',la:'采样点已备好，图像未下载',seattle:'采样点已备好，图像未下载',edinburgh:'采样点已备好，图像未下载'};
+const SEG_ZH={sky:'天空',building:'建筑/墙',vegetation:'植被',road:'道路',sidewalk:'人行道',vehicle:'车辆',person:'行人','pole/sign':'杆/标牌',other:'其他'};
+const FIND={nyc:'纽约：subway 是最突出的特色词（z≈60），但交通句里 63% 仍在说"远"。',berlin:'柏林：85% 的距离句是心理距离，特色词集中在 club、meetup、语言。',
+ shanghai:'上海（一半是微博）：停留句 83% 是真正"一起待"，交通句 72% 说远。',toronto:'多伦多：交通句占 34%，孤独类占心理句 19%，ttc / go train 是特色词。',
+ la:'洛杉矶：开车占交通句 36%，从市中心 30 分钟开车能到 258 km²，公交只有 72 km²。',seattle:'西雅图："seattle freeze" 是特色短语，"他人冷淡"占心理句 15%（其他城 4–7%）。',
+ edinburgh:'爱丁堡：pub 类词突出，步行占交通句 16%。'};
+const COL={car:'#ff7a2f',tr:'#45a8ff',walk:'#d9d36a',far:'#ff5547',near:'#4aa3ff',mid:'#b8b8b2',un:'#5a5a56',ink:'#f1f1ec',dim:'#8d8d87',faint:'#3a3a37'};
+const MODE_ZH={car:'开车',walk:'步行',tr:'公交'};
+const KEYC={'远':COL.far,'近':COL.near,'未表明':COL.un,'等人':COL.far,'一起待':COL.near,'约人·找场地':COL.mid};
+const $=id=>document.getElementById(id);
+const WALK=4.5/3.6, DET=1.3;
+const cache={}, gcache={}, pcache={};
+let C=null, cur='nyc', mode='car', origin={x:0,y:0}, T=null, view={k:1,x:0,y:0}, cursor={x:0,y:0}, streetK='move', cloudK='dist';
+let disp=null, warp=0; // disp = displayed vertex positions
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+// ---------- data ----------
+async function load(id){
+  if(cache[id]) return cache[id];
+  const d=await (await fetch(`data/${id}.json`)).json(); prep(d); cache[id]=d; return d;
+}
+async function loadGraph(id){
+  if(gcache[id]) return gcache[id];
+  const g=await (await fetch(`data/${id}_car.json`)).json();
+  const n=g.nx.length, m=g.ea.length, deg=new Int32Array(n+1);
+  for(let i=0;i<m;i++){deg[g.ea[i]+1]++;deg[g.eb[i]+1]++}
+  for(let i=0;i<n;i++) deg[i+1]+=deg[i];
+  const to=new Int32Array(2*m), w=new Float32Array(2*m), pos=deg.slice(0,n);
+  for(let i=0;i<m;i++){const a=g.ea[i],b=g.eb[i],s=g.es[i]/10;to[pos[a]]=b;w[pos[a]++]=s;to[pos[b]]=a;w[pos[b]++]=s}
+  const G={n,k:g.k,ptr:deg,to,w,nx:Int32Array.from(g.nx),ny:Int32Array.from(g.ny),cell:new Map()};
+  for(const c of g.cell) G.cell.set(c[0]+','+c[1],[c[2],c[3]]);
+  gcache[id]=G; return G;
+}
+function prep(d){
+  let nv=0; const parts=[];
+  for(const t of ['1','2','3','4']) for(const a of (d.roads[t]||[])){parts.push([+t,a]);nv+=a.length/2}
+  d.xy=new Float32Array(nv*2); d.lo=new Int32Array(parts.length+1); d.tier=new Uint8Array(parts.length);
+  let o=0; parts.forEach(([t,a],li)=>{d.lo[li]=o;d.tier[li]=t;let x=0,y=0;for(let i=0;i<a.length/2;i++){x+=a[2*i];y+=a[2*i+1];d.xy[2*o]=x*d.Q;d.xy[2*o+1]=y*d.Q;o++}}); d.lo[parts.length]=o;
+  d.bndL=(d.bnd||[]).map(a=>{const xy=new Float32Array(a.length);let x=0,y=0;for(let i=0;i<a.length/2;i++){x+=a[2*i];y+=a[2*i+1];xy[2*i]=x*d.Q;xy[2*i+1]=y*d.Q}return xy});
+  delete d.roads;
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(const c of d.cells){x0=Math.min(x0,c[0]);x1=Math.max(x1,c[0]);y0=Math.min(y0,c[1]);y1=Math.max(y1,c[1])}
+  const nx=x1-x0+1, ny=y1-y0+1; d.g={x0,y0,nx,ny,idx:new Int32Array(nx*ny).fill(-1)};
+  d.cells.forEach((c,i)=>{d.g.idx[(c[1]-y0)*nx+(c[0]-x0)]=i});
+}
+// times per cell from origin -> {raw, sm} on grid
+function smooth(d,raw){
+  const {nx,ny}=d.g, sm=new Float32Array(nx*ny).fill(NaN), K=[1,2,1];
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const o=j*nx+i;if(isNaN(raw[o]))continue;let s=0,w=0;
+    for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const ii=i+a,jj=j+b;if(ii<0||jj<0||ii>=nx||jj>=ny)continue;const v=raw[jj*nx+ii];if(isNaN(v))continue;const ww=K[a+1]*K[b+1];s+=v*ww;w+=ww}
+    sm[o]=s/w}
+  return sm;
+}
+function fromCells(d,col){const {x0,y0,nx,ny}=d.g, raw=new Float32Array(nx*ny).fill(NaN);
+  d.cells.forEach(c=>{if(c[col]!=null)raw[(c[1]-y0)*nx+(c[0]-x0)]=Math.min(c[col],120)});return raw}
+function walkTimes(d,o){const {x0,y0,nx,ny}=d.g, raw=new Float32Array(nx*ny).fill(NaN);
+  d.cells.forEach(c=>{const x=c[0]*250,y=c[1]*250;raw[(c[1]-y0)*nx+(c[0]-x0)]=Math.min(120,Math.hypot(x-o.x,y-o.y)*DET/WALK/60)});return raw}
+function dijkstra(G,src){
+  const dist=new Float64Array(G.n).fill(Infinity), heap=new Int32Array(G.to.length+G.n+8), hk=new Float64Array(G.to.length+G.n+8); let hs=0;
+  const push=(v,k)=>{let i=hs++;heap[i]=v;hk[i]=k;while(i>0){const p=(i-1)>>1;if(hk[p]<=hk[i])break;[heap[p],heap[i]]=[heap[i],heap[p]];[hk[p],hk[i]]=[hk[i],hk[p]];i=p}};
+  const pop=()=>{const v=heap[0],k=hk[0];hs--;heap[0]=heap[hs];hk[0]=hk[hs];let i=0;for(;;){const l=2*i+1,r=l+1;let s=i;if(l<hs&&hk[l]<hk[s])s=l;if(r<hs&&hk[r]<hk[s])s=r;if(s===i)break;[heap[s],heap[i]]=[heap[i],heap[s]];[hk[s],hk[i]]=[hk[i],hk[s]];i=s}return [v,k]};
+  dist[src]=0; push(src,0); const lim=2*3600/ (G.k||2);
+  while(hs>0){ const [v,k]=pop(); if(k>dist[v]) continue; if(k>lim) break;
+    for(let e=G.ptr[v];e<G.ptr[v+1];e++){const u=G.to[e],nk=k+G.w[e];if(nk<dist[u]){dist[u]=nk;push(u,nk)}}}
+  return dist;
+}
+function carTimes(d,G,o){
+  let best=1e18,src=0; for(let i=0;i<G.n;i++){const dd=(G.nx[i]-o.x)**2+(G.ny[i]-o.y)**2;if(dd<best){best=dd;src=i}}
+  const dist=dijkstra(G,src), osnap=Math.sqrt(best)*DET/WALK, {x0,y0,nx,ny}=d.g, raw=new Float32Array(nx*ny).fill(NaN);
+  d.cells.forEach(c=>{const s=G.cell.get(c[0]+','+c[1]); if(!s) return; const direct=Math.hypot(c[0]*250-o.x,c[1]*250-o.y)*DET/WALK;
+    let t=dist[s[0]]*G.k+s[1]+osnap+300; if(!isFinite(t)) t=1e9; raw[(c[1]-y0)*nx+(c[0]-x0)]=Math.min(120,Math.min(t,direct)/60)});
+  return raw;
+}
+function tAt(sm,x,y){const g=C.g,fx=x/250-g.x0,fy=y/250-g.y0,i=Math.floor(fx),j=Math.floor(fy),u=fx-i,v=fy-j;let s=0,w=0;
+  for(const [a,b,ww] of [[0,0,(1-u)*(1-v)],[1,0,u*(1-v)],[0,1,(1-u)*v],[1,1,u*v]]){const ii=i+a,jj=j+b;if(ii<0||jj<0||ii>=g.nx||jj>=g.ny)continue;const val=sm[jj*g.nx+ii];if(isNaN(val))continue;s+=val*ww;w+=ww}
+  return w>0.15?s/w:NaN}
+function cellAt(x,y){const g=C.g,i=Math.round(x/250)-g.x0,j=Math.round(y/250)-g.y0;if(i<0||j<0||i>=g.nx||j>=g.ny)return null;const k=g.idx[j*g.nx+i];return k<0?null:C.cells[k]}
+function rawAt(x,y){if(!T)return NaN;const g=C.g,i=Math.round(x/250)-g.x0,j=Math.round(y/250)-g.y0;if(i<0||j<0||i>=g.nx||j>=g.ny)return NaN;return T.raw[j*g.nx+i]}
+const rOf=t=>t/60*C.H;
+function timeTarget(){ // warped vertex positions around origin
+  const n=C.xy.length/2, out=new Float32Array(n*2);
+  for(let i=0;i<n;i++){const x=C.xy[2*i],y=C.xy[2*i+1],t=tAt(T.sm,x,y),dx=x-origin.x,dy=y-origin.y,r=Math.hypot(dx,dy)||1;
+    if(isNaN(t)){out[2*i]=NaN;out[2*i+1]=NaN}else{const R=rOf(t);out[2*i]=origin.x+dx/r*R;out[2*i+1]=origin.y+dy/r*R}}
+  return out;
+}
+function isoOf(){
+  if(T.iso) return T.iso; const g=C.g, vals=Array.from(T.sm,v=>isNaN(v)?-999:-v);
+  T.iso=d3.contours().size([g.nx,g.ny]).thresholds([-60,-45,-30,-15])(vals).map(c=>({t:-c.value,rings:c.coordinates.flatMap(poly=>poly.map(ring=>ring.map(([x,y])=>[(g.x0+x-.5)*250,(g.y0+y-.5)*250])))}));
+  return T.iso;
+}
+
+// ---------- map drawing ----------
+const mapEl=$('map'), base=$('base'), over=$('over'); let W=0,Hh=0,dpr=1;
+const desk=()=>innerWidth>1180;
+function size(){const r=mapEl.getBoundingClientRect();dpr=Math.min(2,devicePixelRatio||1);W=r.width;Hh=r.height;for(const c of [base,over]){c.width=W*dpr;c.height=Hh*dpr}}
+function sc(){return (desk()?Math.min(W*.56,Hh*.86):Math.min(W,Hh))/(2*C.H)*view.k}
+function offY(){return desk()?Hh*.03:0}
+function offX(){return desk()?-W*.19:0}
+function toPx(x,y){const s=sc();return [W/2+offX()+view.x+x*s, Hh/2+offY()+view.y-y*s]}
+function toM(px,py){const s=sc();return [(px-W/2-offX()-view.x)/s, -(py-Hh/2-offY()-view.y)/s]}
+const mc=()=>mode==='car'?COL.car:mode==='walk'?COL.walk:COL.tr;
+function drawBase(){
+  if(!C||!disp) return; const ctx=base.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.fillStyle='#000'; ctx.fillRect(0,0,W,Hh);
+  const s=sc(), ox=W/2+offX()+view.x, oy=Hh/2+offY()+view.y, w=warp, col=mc();
+  const P=(x,y)=>[ox+x*s,oy-y*s];
+  if(w<1&&T){ // isochrone bands in space
+    const iso=isoOf(), A=[.15,.11,.08,.06];
+    for(let k=iso.length-1;k>=0;k--){ctx.beginPath();for(const ring of iso[k].rings){ring.forEach(([x,y],i)=>{const [X,Y]=P(x,y);i?ctx.lineTo(X,Y):ctx.moveTo(X,Y)});ctx.closePath()}
+      ctx.fillStyle=col;ctx.globalAlpha=(1-w)*A[k];ctx.fill('evenodd')}
+    ctx.globalAlpha=1;
+  }
+  const WID=[0,1.5,.9,.55,.35], ALP=[0,.95,.7,.5,.32], zf=Math.min(1.6,Math.max(.8,Math.sqrt(view.k)));
+  for(let tier=4;tier>=1;tier--){ctx.beginPath();
+    for(let li=0;li<C.tier.length;li++){if(C.tier[li]!==tier)continue;let pen=false;
+      for(let i=C.lo[li];i<C.lo[li+1];i++){const x=disp[2*i];if(isNaN(x)){pen=false;continue}const X=ox+x*s,Y=oy-disp[2*i+1]*s;pen?ctx.lineTo(X,Y):ctx.moveTo(X,Y);pen=true}}
+    ctx.strokeStyle=`rgba(241,241,236,${ALP[tier]})`;ctx.lineWidth=WID[tier]*zf;ctx.stroke()}
+  if(w<1){ctx.globalAlpha=1-w;ctx.setLineDash([3,3]);ctx.strokeStyle='rgba(141,141,135,.8)';ctx.lineWidth=.8;ctx.beginPath();
+    for(const a of C.bndL)for(let i=0;i<a.length/2;i++){const [X,Y]=P(a[2*i],a[2*i+1]);i?ctx.lineTo(X,Y):ctx.moveTo(X,Y)}ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1}
+  ctx.font='11px "JetBrains Mono",monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+  if(w<1&&T){const iso=isoOf();ctx.globalAlpha=1-w;ctx.strokeStyle=col;
+    iso.forEach((lvl,k)=>{ctx.lineWidth=[1.4,1.2,.9,.8][k];ctx.beginPath();for(const ring of lvl.rings){ring.forEach(([x,y],i)=>{const [X,Y]=P(x,y);i?ctx.lineTo(X,Y):ctx.moveTo(X,Y)});ctx.closePath()}ctx.stroke()});ctx.globalAlpha=1}
+  if(w<1) drawPostDots(ctx,pcache[cur],s,ox,oy,(1-w)*.9);
+  const [OX,OY]=P(origin.x,origin.y);
+  if(w>0){ctx.globalAlpha=w;ctx.strokeStyle=col;
+    [15,30,45,60].forEach((t,k)=>{const R=rOf(t)*s;ctx.lineWidth=k===3?1.4:1;ctx.setLineDash(k===3?[]:[4,4]);ctx.beginPath();ctx.arc(OX,OY,R,0,7);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle='#000';ctx.fillRect(OX+R*.707-14,OY-R*.707-8,28,16);ctx.fillStyle=col;ctx.fillText(t+"'",OX+R*.707,OY-R*.707)});ctx.globalAlpha=1}
+  // city centre marker (if origin moved) and origin
+  if(origin.x||origin.y){const [cx,cy]=P(0,0);ctx.strokeStyle=COL.dim;ctx.lineWidth=1;ctx.beginPath();ctx.arc(cx,cy,4,0,7);ctx.stroke()}
+  ctx.fillStyle=col;ctx.beginPath();ctx.arc(OX,OY,4,0,7);ctx.fill();ctx.strokeStyle=col;ctx.beginPath();ctx.arc(OX,OY,10,0,7);ctx.stroke();
+  // scale bar
+  const km=view.k>2.5?1:view.k>1.2?2:5, L=km*1000*s, bx=desk()?W*.6-L:W-20-L, by=Hh-22;
+  ctx.fillStyle=COL.ink;ctx.fillRect(bx,by,L,1.5);ctx.fillRect(bx,by-5,1.5,6);ctx.fillRect(bx+L-1.5,by-5,1.5,6);
+  ctx.textAlign='right';ctx.textBaseline='bottom';ctx.fillText(w>.5?`${Math.round(km*1000/C.H*60)} min`:`${km} km`,bx+L,by-6);
+  drawOver();
+}
+function drawOver(){
+  if(!C) return; const ctx=over.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,Hh);
+  const [X,Y]=toPx(cursor.x,cursor.y);
+  ctx.strokeStyle='rgba(241,241,236,.5)';ctx.setLineDash([2,4]);ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,Y+.5);ctx.lineTo(W,Y+.5);ctx.moveTo(X+.5,0);ctx.lineTo(X+.5,Hh);ctx.stroke();ctx.setLineDash([]);
+  ctx.strokeStyle=COL.ink;ctx.lineWidth=1.2;ctx.strokeRect(X-6,Y-6,12,12);
+}
+// animation of displayed positions
+let anim=null;
+function animateTo(target,toWarp,ms=950){
+  const from=disp.slice(), w0=warp; if(anim) cancelAnimationFrame(anim);
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches; const t0=performance.now();
+  const step=now=>{let p=reduce?1:Math.min(1,(now-t0)/ms); const e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+    for(let i=0;i<disp.length;i++){const a=from[i],b=target[i];
+      if(isNaN(b)) disp[i]=e>.5?NaN:a; else if(isNaN(a)) disp[i]=e<.5?NaN:b; else disp[i]=a+(b-a)*e}
+    warp=w0+(toWarp-w0)*e; drawBase(); anim=p<1?requestAnimationFrame(step):null};
+  anim=requestAnimationFrame(step);
+}
+// ---------- origin / mode ----------
+async function compute(){
+  if(mode==='tr'){T={raw:fromCells(C,3)}} else if(mode==='walk'){T={raw:walkTimes(C,origin)}}
+  else if(!origin.x&&!origin.y){T={raw:fromCells(C,2)}}
+  else {$('busy').style.display='block'; const G=await loadGraph(C.id); await new Promise(r=>setTimeout(r,0)); T={raw:carTimes(C,G,origin)}; $('busy').style.display='none'}
+  T.sm=smooth(C,T.raw);
+}
+async function setOrigin(x,y,doWarp=true){
+  if(mode==='tr'&&(x||y)){note('公交目前只有从市中心出发的结果，已换成开车。');mode='car';syncMode()}
+  origin={x,y}; await compute(); updateOriginUI(); legend();
+  if(doWarp) animateTo(timeTarget(),1); else drawBase();
+  drawHist(); drawReach(); setCursor(cursor.x,cursor.y);
+}
+function note(t){$('note').textContent=t||''}
+function syncMode(){$('mCar').setAttribute('aria-pressed',mode==='car');$('mWalk').setAttribute('aria-pressed',mode==='walk');$('mTr').setAttribute('aria-pressed',mode==='tr');$('lModeL').textContent=MODE_ZH[mode]}
+async function setMode(m){
+  note(''); mode=m; syncMode();
+  if(m==='tr'&&(origin.x||origin.y)){note('公交只有从市中心出发的结果，起点回到市中心。');origin={x:0,y:0}}
+  await compute(); updateOriginUI(); legend();
+  if(warp>.5) animateTo(timeTarget(),1,700); else drawBase();
+  drawHist(); drawReach(); setCursor(cursor.x,cursor.y);
+}
+function updateOriginUI(){
+  const lat=C.lat+origin.y/111320, lng=C.lon+origin.x/(111320*Math.cos(C.lat*Math.PI/180));
+  const c=cellAt(origin.x,origin.y), name=(!origin.x&&!origin.y)?C.centre:(c&&c[12])||'自选点';
+  $('kOrigin').textContent=`${name} · ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+}
+function legend(){const col=mc(),A=[.44,.29,.18,.1];
+  $('legend').innerHTML=`<div style="color:var(--ink);margin-bottom:4px">${mode==='car'?'开车 · 实测校准，含 5 分钟取车停车':mode==='walk'?'步行 · 4.5 km/h，绕路 ×1.3':'公交 · 门到门（仅市中心出发）'}</div>`+
+  [0,1,2,3].map(k=>`<div><span class="sw" style="background:${col};opacity:${A[k]*1.6}"></span>${k*15}–${k*15+15} 分钟</div>`).join('')+`<div style="margin-top:5px"><span style="color:var(--far)">●</span> <span style="color:var(--near)">●</span> <span>●</span> 谈到距离的评论/微博（远/近/未判）</div>`}
+const fmtMin=v=>v==null||isNaN(v)?'—':v>=120?'120+ min':`${Math.round(v)} min`;
+function setCursor(x,y){
+  cursor={x,y}; const c=cellAt(x,y);
+  const lat=C.lat+y/111320, lng=C.lon+x/(111320*Math.cos(C.lat*Math.PI/180));
+  $('lng').textContent=lng.toFixed(6); $('lat').textContent=lat.toFixed(6); $('lMode').textContent=fmtMin(rawAt(x,y));
+  const atC=!origin.x&&!origin.y;
+  const rows=[['离起点',(Math.hypot(x-origin.x,y-origin.y)/1000).toFixed(2)+' km'],[MODE_ZH[mode]+'（从起点）',fmtMin(rawAt(x,y))],
+    ['开车（从市中心）',fmtMin(c&&c[2])],['公交（从市中心）',fmtMin(c&&c[3])],
+    ['建筑覆盖',c&&c[6]!=null?Math.round(c[6]*100)+'%':'—'],['平均层数',c&&c[7]!=null?c[7]:'—'],['POI 数',c&&c[8]!=null?c[8]:'—'],['15 分钟步行分',c&&c[9]!=null?c[9]:'—'],
+    ['到咖啡',c&&c[10]!=null?c[10]+' m':'—'],['到轨道站',c&&c[11]!=null?c[11]+' m':'—']];
+  $('cell').innerHTML=`<dt style="grid-column:1/-1;color:var(--ink);font-family:var(--zh)">${c&&c[12]?c[12]:'（格网外 / 无数据）'}</dt>`+rows.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
+  drawOver(); drawVoices(); drawHistMarks();
+}
+// interaction
+let drag=null;
+mapEl.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,vx:view.x,vy:view.y,moved:false};mapEl.setPointerCapture(e.pointerId)});
+mapEl.addEventListener('pointermove',e=>{if(!C)return;const r=mapEl.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+  if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;if(drag.moved){view.x=drag.vx+dx;view.y=drag.vy+dy;drawBase()}return}
+  const [x,y]=toM(px,py);
+  if(warp<.05) setCursor(x,y);
+  else {const [OX,OY]=toPx(origin.x,origin.y), t=Math.hypot(px-OX,py-OY)/sc()/C.H*60; $('lMode').textContent=`${Math.round(t)} min（此圈）`; cursor={x,y}; drawOver()}});
+mapEl.addEventListener('pointerup',e=>{const d=drag;drag=null;if(!d||d.moved||!C)return;const r=mapEl.getBoundingClientRect();
+  let [x,y]=toM(e.clientX-r.left,e.clientY-r.top);
+  if(warp>.5){ // clicking a warped map: map the click back along the ray to the point whose time matches
+    const dx=x-origin.x,dy=y-origin.y,tt=Math.hypot(dx,dy)/C.H*60,ang=Math.atan2(dy,dx);let best=null;
+    for(let rr=0;rr<C.H*1.5;rr+=60){const px2=origin.x+Math.cos(ang)*rr,py2=origin.y+Math.sin(ang)*rr,t2=tAt(T.sm,px2,py2);if(!isNaN(t2)&&t2>=tt){best=[px2,py2];break}}
+    if(!best) return; [x,y]=best;
+  }
+  if(Math.abs(x)>C.H||Math.abs(y)>C.H) return;
+  cursor={x,y}; setOrigin(x,y,true)});
+mapEl.addEventListener('wheel',e=>{e.preventDefault();const r=mapEl.getBoundingClientRect(),px=e.clientX-r.left-W/2-offX(),py=e.clientY-r.top-Hh/2-offY();const f=Math.exp(-e.deltaY*.0015),k2=Math.max(.7,Math.min(12,view.k*f)),ff=k2/view.k;view.x=px-(px-view.x)*ff;view.y=py-(py-view.y)*ff;view.k=k2;drawBase()},{passive:false});
+$('mCar').onclick=()=>setMode('car'); $('mWalk').onclick=()=>setMode('walk'); $('mTr').onclick=()=>setMode('tr');
+$('bSpace').onclick=()=>animateTo(C.xy,0);
+$('bCentre').onclick=()=>{view={k:1,x:0,y:0};cursor={x:0,y:0};note('');setOrigin(0,0,warp>.5)};
+
+// ---------- panels ----------
+function postLab(q){if(q.length>11&&q[11]!=null)return q[11];const t=q[4],p=q[5];if((t!=null&&t>=1)||(p!=null&&p>=4))return 1;if((t!=null&&t<=-1)||(p!=null&&p<=2))return -1;return 0}
+function esc(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function hl(text,kws){let h=esc(text);for(const k of kws.filter(k=>k&&k.length>1).sort((a,b)=>b.length-a.length)){const re=new RegExp(k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');h=h.replace(re,m=>`<mark>${m}</mark>`)}return h}
+let vSel=null, vPin=false, vHideUnk=false, vNear=[];
+function drawVoices(){
+  const P=pcache[cur]; if(!P||!C) return; const R=1000, x=cursor.x, y=cursor.y, isW=P.src.startsWith('微博');
+  const WHO=P.who||[], ACT=P.act||[], PLA=P.place||[], uW=WHO.indexOf('没说是谁'), uA=ACT.indexOf('没说做什么');
+  let all=P.posts.filter(q=>q.length>14).map(q=>({q,d:Math.hypot(q[0]*5-x,q[1]*5-y)}));
+  if(vHideUnk) all=all.filter(o=>o.q[12]!==uW&&o.q[13]!==uA);
+  all.sort((a,b)=>a.d-b.d);
+  const MIN=isW?40:15, MAX=isW?300:120;
+  let near=all.filter(o=>o.d<=R); const expanded=near.length<MIN; if(expanded) near=all.slice(0,MIN); near=near.slice(0,MAX);
+  vNear=near; if(!vPin) vSel=null;
+  let nAll=0; for(let i=0;i<P.dens.length;i+=2){if(Math.hypot(P.dens[i]*25-x,P.dens[i+1]*25-y)<=R)nAll++}
+  const sc=isW&&P.dens.length/2<P.n_all?P.n_all/(P.dens.length/2):1;
+  const far=near.filter(o=>postLab(o.q)===1).length, nr=near.filter(o=>postLab(o.q)===-1).length;
+  const rmax=near.length?near[near.length-1].d:0;
+  const head=expanded?`1 km 内不到 ${MIN} 条，取最近的 ${near.length} 条（半径 ${(rmax/1000).toFixed(1)} km）`
+    :(isW?`1 km 内约 ${Math.round(nAll*sc).toLocaleString()} 条命中关键词的微博，取最近 ${near.length} 条`:`1 km 内 ${nAll.toLocaleString()} 条评论，${near.length} 条谈到距离`);
+  $('vsum').innerHTML=`<div class="line">${head} · <span style="color:var(--far)">远 ${far}</span> / <span style="color:var(--near)">近 ${nr}</span> / 未判 ${near.length-far-nr}</div>`;
+  drawVSankey(near,WHO,ACT,PLA); vList();
+  $('vCap').textContent=(isW?`上海 2025 微博签到关键词命中 ${P.n_all.toLocaleString()} 条（已去掉 爽/魔都/局 等噪音词）· 161 条有 AI 远近判定，其余灰色`
+    :`${C.cn} Google Places 店评 ${P.n_all.toLocaleString()} 条 · AI 判定谈到距离的 ${P.posts.length} 条 · 店评偏正面`)+` · 和谁/做什么 = 关键词词典（三类情境编码）+ AI 社交情境，地点 = ${isW?'微博地点类型':'Google 店铺类型'}，Claude 归并，待审`;
+}
+function vMatch(q){if(!vSel)return true;const s=vSel;if(s.n!=null)return q[12+s.c]===s.n;return q[12+s.st]===s.a&&q[13+s.st]===s.b&&postLab(q)===s.k}
+function vList(){
+  const seen=new Set(); const shown=vNear.filter(o=>vMatch(o.q)).filter(o=>{const t=o.q[7].replace(/^…/,''),k1='a'+t.slice(0,30),k2='z'+t.slice(-30);if(seen.has(k1)||seen.has(k2))return false;seen.add(k1);seen.add(k2);return true});
+  const P=pcache[cur], L=[P.who,P.act,P.place];
+  const head=vSel?`<div class="post" style="color:var(--dim);font-size:10.5px">${esc(vSel.label)} · ${shown.length} 条${vPin?' · 已固定，再点一次取消':' · 点一下固定'}</div>`:'';
+  $('vlist').innerHTML=head+(shown.slice(0,vSel?30:6).map(({q,d})=>{const lab=postLab(q),col=lab===1?'var(--far)':lab===-1?'var(--near)':'var(--dim)';
+    const path=[0,1,2].map(i=>L[i][q[12+i]]).join(' → ');
+    return `<div class="post" style="border-left:2px solid ${col}"><div class="m"><span class="chip" style="color:${col}">${lab===1?'远':lab===-1?'近':'未判'}</span><span>${esc(path)}</span><span>${esc(q[8]||'')}</span><span>${q[9]}</span><span>${d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km'}</span></div>${hl(q[7],q[6].split(/,\s*/).concat(P.far||[],P.near||[]))}${q[10]?`<div class="ev">AI 依据：${esc(q[10])}</div>`:''}</div>`}).join('')||'<div class="post" style="color:var(--dim)">这一带没有带坐标的帖子</div>');
+}
+function drawVSankey(near,WHO,ACT,PLA){
+  const svgEl=$('vsk'), svg=d3.select(svgEl); svg.selectAll('*').remove();
+  const r=svgEl.getBoundingClientRect(), Wd=r.width, Hd=r.height; if(Wd<40||Hd<40||!near.length) return; svg.attr('viewBox',`0 0 ${Wd} ${Hd}`);
+  const names=[WHO,ACT,PLA], N=near.length, nw=7, padT=4, padB=4, gap=4, colX=[10,Wd/2-nw/2,Wd-10-nw];
+  const KC={'1':COL.far,'-1':COL.near,'0':'#8c8c86'}, UNK=new Set(['没说是谁','没说做什么','其他']);
+  const cnt=[0,1,2].map(c=>{const m=new Map();for(const o of near){const k=o.q[12+c];m.set(k,(m.get(k)||0)+1)}return m});
+  const nodes=cnt.map((m,c)=>{const ids=[...m.keys()].sort((a,b)=>a-b);const avail=Hd-padT-padB-gap*(ids.length-1);let y=padT;
+    return new Map(ids.map(i=>{const v=m.get(i),h=Math.max(1.5,v/N*avail),n={c,i,name:names[c][i],v,x:colX[c],y,h};y+=h+gap;return [i,n]}))});
+  const LM=new Map();
+  for(const o of near){const q=o.q,k=postLab(q);for(const st of [0,1]){const key=st+'|'+q[12+st]+'|'+q[13+st]+'|'+k;const L=LM.get(key)||{st,a:q[12+st],b:q[13+st],k,v:0};L.v++;LM.set(key,L)}}
+  const kOrd={'1':0,'0':1,'-1':2}, links=[...LM.values()];
+  const out=[...links].sort((p,q)=>p.st-q.st||p.a-q.a||p.b-q.b||kOrd[p.k]-kOrd[q.k]), inn=[...links].sort((p,q)=>p.st-q.st||p.b-q.b||p.a-q.a||kOrd[p.k]-kOrd[q.k]);
+  const oo=new Map(), io=new Map();
+  for(const L of out){const s=nodes[L.st].get(L.a),k=L.st+'_'+L.a,o=oo.get(k)||0;L.th=L.v/s.v*s.h;L.y0=s.y+o;oo.set(k,o+L.th)}
+  for(const L of inn){const g=nodes[L.st+1].get(L.b),k=L.st+'_'+L.b,o=io.get(k)||0;L.th1=L.v/g.v*g.h;L.y1=g.y+o;io.set(k,o+L.th1)}
+  const tip=$('tip'), lg=svg.append('g'), ng=svg.append('g');
+  const isOn=L=>!vSel||(vSel.n!=null?(vSel.c===L.st?L.a===vSel.n:vSel.c===L.st+1?L.b===vSel.n:true):(L.st===vSel.st&&L.a===vSel.a&&L.b===vSel.b&&L.k===vSel.k));
+  const paint=()=>{lg.selectAll('path').attr('fill-opacity',L=>vSel?(isOn(L)?.8:.08):.42)};
+  const pick=(sel,e)=>{if(vPin&&!e)return;vSel=sel;paint();vList()};
+  const tipAt=(e,t)=>{tip.style.display='block';tip.textContent=t;tip.style.left=(e.clientX+12)+'px';tip.style.top=(e.clientY+12)+'px'};
+  const labK=k=>k==1?'远':k==-1?'近':'未判';
+  for(const L of links){const x0=colX[L.st]+nw,x1=colX[L.st+1],xm=(x0+x1)/2;
+    lg.append('path').datum(L).attr('d',`M${x0},${L.y0}C${xm},${L.y0} ${xm},${L.y1} ${x1},${L.y1}L${x1},${L.y1+L.th1}C${xm},${L.y1+L.th1} ${xm},${L.y0+L.th} ${x0},${L.y0+L.th}Z`)
+      .attr('fill',KC[L.k]).style('cursor','pointer')
+      .on('mousemove',e=>tipAt(e,`${names[L.st][L.a]} → ${names[L.st+1][L.b]} · ${labK(L.k)} · ${L.v} 条`))
+      .on('mouseenter',()=>pick({st:L.st,a:L.a,b:L.b,k:L.k,label:`${names[L.st][L.a]} → ${names[L.st+1][L.b]}（${labK(L.k)}）`}))
+      .on('mouseleave',()=>{tip.style.display='none';if(!vPin){vSel=null;paint();vList()}})
+      .on('click',e=>{vPin=!vPin;if(vPin){vSel={st:L.st,a:L.a,b:L.b,k:L.k,label:`${names[L.st][L.a]} → ${names[L.st+1][L.b]}（${labK(L.k)}）`}}else vSel=null;paint();vList()})}
+  paint();
+  nodes.forEach((m,c)=>m.forEach(n=>{
+    const unk=UNK.has(n.name), sel={c,n:n.i,label:n.name};
+    ng.append('rect').attr('x',n.x).attr('y',n.y).attr('width',nw).attr('height',n.h).attr('fill',unk?'#55554f':COL.ink).style('cursor','pointer')
+      .on('mouseenter',e=>{tipAt(e,`${n.name} · ${n.v} 条 · ${Math.round(n.v/N*100)}%`);pick(sel)})
+      .on('mouseleave',()=>{tip.style.display='none';if(!vPin){vSel=null;paint();vList()}})
+      .on('click',()=>{vPin=!vPin;vSel=vPin?sel:null;paint();vList()});
+    if(n.h<9) return;
+    const anchor=c===2?'end':'start', tx=c===2?n.x-4:n.x+nw+4;
+    ng.append('text').attr('x',tx).attr('y',n.y+n.h/2+3.5).attr('text-anchor',anchor).attr('font-size',Math.min(11,Math.max(9,n.h*.6))).attr('font-family','Noto Sans SC')
+      .attr('fill',unk?COL.dim:COL.ink).attr('stroke','#000').attr('stroke-width',2.6).attr('paint-order','stroke').text(`${n.name} ${n.v}`);
+  }));
+}
+$('vUnk').onclick=()=>{vHideUnk=!vHideUnk;$('vUnk').setAttribute('aria-pressed',vHideUnk);vPin=false;vSel=null;drawVoices()};
+function drawPostDots(ctx,P,s,ox,oy,a){
+  if(!P) return; ctx.globalAlpha=a;
+  for(const q of P.posts){const lab=postLab(q);ctx.fillStyle=lab===1?COL.far:lab===-1?COL.near:'#9a9a94';ctx.beginPath();ctx.arc(ox+q[0]*5*s,oy-q[1]*5*s,lab?2.2:1.4,0,7);ctx.fill()}
+  ctx.globalAlpha=1;
+}
+
+function hiDPI(cv){const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);cv.width=Math.max(1,r.width*d);cv.height=Math.max(1,r.height*d);const ctx=cv.getContext('2d');ctx.setTransform(d,0,0,d,0,0);return [ctx,r.width,r.height]}
+function drawGsv(){
+  const [ctx,w,h]=hiDPI($('gsv')); ctx.fillStyle='#000'; ctx.fillRect(0,0,w,h);
+  const s=Math.min(w,h)/(2*C.H/25), ox=w/2, oy=h/2, p=C.gsv.pts;
+  ctx.fillStyle='rgba(241,241,236,.55)'; for(let i=0;i<p.length;i+=2) ctx.fillRect(ox+p[i]*s-.5,oy-p[i+1]*s-.5,1.1,1.1);
+  let near=null;
+  if(C.gsv.seg_pts){let best=1e18;for(const q of C.gsv.seg_pts){const dd=(q[0]*25-cursor.x)**2+(q[1]*25-cursor.y)**2;if(dd<best){best=dd;near=q}}if(best>1500**2)near=null;
+    if(near){ctx.strokeStyle=COL.car;ctx.strokeRect(ox+near[0]*s-4,oy-near[1]*s-4,8,8)}}
+  const X=ox+cursor.x/25*s,Y=oy-cursor.y/25*s;ctx.strokeStyle='rgba(241,241,236,.5)';ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(0,Y);ctx.lineTo(w,Y);ctx.moveTo(X,0);ctx.lineTo(X,h);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle=COL.dim;ctx.font='10px "JetBrains Mono",monospace';ctx.fillText(`n = ${C.gsv.n.toLocaleString()} 采样点`,8,14);
+  const sb=$('segbars');
+  if(C.gsv.seg_mean){const keys=C.gsv.seg_keys,m=C.gsv.seg_mean,v=near?near.slice(2):null;sb.className='segbars';
+    sb.innerHTML=(near?'':'<div style="color:var(--dim)">光标 1.5 km 内没有分割点，显示全城均值</div>')+keys.map((k,i)=>{const val=v?v[i]:m[k];return `<div class="r"><span>${SEG_ZH[k]||k}</span><span class="t"><i style="width:${Math.min(100,val*100/.6)}%"></i><u style="left:${Math.min(100,m[k]*100/.6)}%"></u></span><span style="text-align:right">${Math.round(val*100)}%</span></div>`}).join('');
+  } else {sb.className='cap';sb.innerHTML='<span>还没有分割结果</span>'}
+  $('gsvCap').textContent=GSV_NOTE[C.id]||'';
+}
+function drawHist(){
+  const svg=d3.select('#hist'); svg.selectAll('*').remove(); if(!T) return;
+  const W2=240,H2=150,m={l:22,r:6,t:10,b:18},bins=24,{x0,y0,nx}=C.g;
+  const hist=raw=>{const a=new Array(bins).fill(0);let tot=0;for(const c of C.cells){const v=raw[(c[1]-y0)*nx+(c[0]-x0)];if(isNaN(v))continue;const w=c[5]||0;tot+=w;a[Math.min(bins-1,Math.floor(v/5))]+=w}return a.map(v=>v/(tot||1))};
+  const h=hist(T.raw), hc=(!origin.x&&!origin.y&&mode!=='car')?hist(fromCells(C,2)):null, ht=(mode!=='tr')?hist(fromCells(C,3)):null;
+  const ymax=Math.max(...h,...(hc||[0]))*1.1, x=d3.scaleLinear([0,120],[m.l,W2-m.r]), y=d3.scaleLinear([0,ymax],[H2-m.b,m.t]);
+  svg.append('g').selectAll('line').data([0,30,60,90,120]).join('line').attr('x1',d=>x(d)).attr('x2',d=>x(d)).attr('y1',m.t).attr('y2',H2-m.b).attr('stroke',COL.faint).attr('stroke-width',.6);
+  svg.append('g').selectAll('text').data([0,30,60,90,120]).join('text').attr('x',d=>x(d)).attr('y',H2-5).attr('text-anchor','middle').attr('fill',COL.dim).attr('font-size',8).text(d=>d===120?'120+':d);
+  svg.append('text').attr('x',m.l-3).attr('y',m.t+6).attr('text-anchor','end').attr('fill',COL.dim).attr('font-size',8).text(Math.round(ymax*100)+'%');
+  const ar=d3.area().x((d,i)=>x(i*5+2.5)).y0(H2-m.b).y1(d=>y(d)).curve(d3.curveMonotoneX), ln=d3.line().x((d,i)=>x(i*5+2.5)).y(d=>y(d)).curve(d3.curveMonotoneX);
+  if(ht&&!origin.x&&!origin.y) svg.append('path').attr('d',ln(ht)).attr('fill','none').attr('stroke',COL.tr).attr('stroke-width',.8).attr('opacity',.6);
+  svg.append('path').attr('d',ar(h)).attr('fill',mc()).attr('opacity',.2);
+  svg.append('path').attr('d',ln(h)).attr('fill','none').attr('stroke',mc()).attr('stroke-width',1.6);
+  svg.append('g').attr('id','hm'); drawHistMarks();
+  const med=(()=>{const a=[];for(const c of C.cells){const v=T.raw[(c[1]-y0)*nx+(c[0]-x0)];if(!isNaN(v))a.push([v,c[5]||0])}a.sort((p,q)=>p[0]-q[0]);const tot=a.reduce((s,p)=>s+p[1],0);let s=0;for(const p of a){s+=p[1];if(s>=tot/2)return p[0]}return NaN})();
+  $('histCap').textContent=`${MODE_ZH[mode]}从起点出发 · 人口加权中位 ${Math.round(med)} 分钟${ht&&!origin.x&&!origin.y?' · 细蓝线 = 公交':''}`;
+}
+function drawHistMarks(){const g=d3.select('#hm');if(g.empty())return;g.selectAll('*').remove();const v=rawAt(cursor.x,cursor.y);if(isNaN(v))return;const X=d3.scaleLinear([0,120],[22,234])(Math.min(120,v));
+  g.append('line').attr('x1',X).attr('x2',X).attr('y1',10).attr('y2',132).attr('stroke',COL.ink).attr('stroke-dasharray','2 2')}
+const DWELL={"seattle": {"T": 135, "W": 19, "P": 254, "N": 592, "cand": 3001, "p": 0.123, "lo": 0.08, "hi": 0.185, "zt": 0.77, "zp": 2.27, "zd": 0.85, "v3": 3.56, "v6": 3.89}, "edinburgh": {"T": 103, "W": 15, "P": 450, "N": 432, "cand": 1643, "p": 0.127, "lo": 0.079, "hi": 0.199, "zt": -0.0, "zp": 0.32, "zd": 0.97, "v3": 0.83, "v6": 1.29}, "la": {"T": 132, "W": 17, "P": 452, "N": 399, "cand": 2957, "p": 0.114, "lo": 0.072, "hi": 0.175, "zt": 0.75, "zp": -0.18, "zd": 0.6, "v3": 1.09, "v6": 1.17}, "berlin": {"T": 123, "W": 15, "P": 382, "N": 480, "cand": 2344, "p": 0.109, "lo": 0.067, "hi": 0.172, "zt": 0.78, "zp": -0.5, "zd": 0.45, "v3": 0.79, "v6": 0.73}, "toronto": {"T": 165, "W": 18, "P": 412, "N": 405, "cand": 5439, "p": 0.098, "lo": 0.063, "hi": 0.15, "zt": -0.6, "zp": -0.36, "zd": 0.14, "v3": -3.33, "v6": -0.82}, "nyc": {"T": 125, "W": 7, "P": 419, "N": 449, "cand": 4892, "p": 0.053, "lo": 0.026, "hi": 0.105, "zt": -0.58, "zp": -0.56, "zd": -1.16, "v3": -0.63, "v6": -2.3}, "shanghai": {"T": 573, "W": 17, "P": 23, "N": 387, "cand": 12728, "p": 0.029, "lo": 0.018, "hi": 0.046, "zt": -1.12, "zp": -1.0, "zd": -1.85, "v3": -2.32, "v6": -3.97}};
+function drawDwell(){
+  const ids=Object.keys(DWELL).sort((a,b)=>DWELL[b].p-DWELL[a].p), ab=Object.fromEntries(CITIES.map(c=>[c.id,c.ab]));
+  const P=d3.select('#dwP'); P.selectAll('*').remove(); const W=P.node().getBoundingClientRect().width||500, H=270, L=46, R=W-118, top=26, rh=(H-top-30)/ids.length;
+  const x=d3.scaleLinear([0,.22],[L,R]);
+  x.ticks(4).forEach(t=>{P.append('line').attr('x1',x(t)).attr('x2',x(t)).attr('y1',top-6).attr('y2',H-26).attr('stroke',COL.faint).attr('stroke-width',.6);
+    P.append('text').attr('x',x(t)).attr('y',H-12).attr('text-anchor','middle').attr('fill',COL.dim).attr('font-size',9.5).text(Math.round(t*100)+'%')});
+  P.append('text').attr('x',R+8).attr('y',14).attr('fill',COL.dim).attr('font-size',9.5).attr('font-family','Noto Sans SC').text('一起待 / 等人');
+  ids.forEach((id,i)=>{const d=DWELL[id],y=top+rh*(i+.5),on=id===cur,c=on?COL.car:COL.ink;
+    P.append('text').attr('x',L-8).attr('y',y+3.5).attr('text-anchor','end').attr('fill',on?COL.car:COL.dim).attr('font-size',10.5).attr('font-weight',on?700:400).text(ab[id]);
+    P.append('line').attr('x1',x(d.lo)).attr('x2',x(d.hi)).attr('y1',y).attr('y2',y).attr('stroke',c).attr('stroke-width',on?2:1).attr('stroke-opacity',on?1:.6);
+    P.append('circle').attr('cx',x(d.p)).attr('cy',y).attr('r',on?4.5:3.5).attr('fill',c);
+    P.append('text').attr('x',R+8).attr('y',y+3.5).attr('fill',c).attr('font-size',10).text(`${d.T} / ${d.W}  ${(d.p*100).toFixed(1)}%`)});
+  const S2=d3.select('#dwS'); S2.selectAll('*').remove(); const W2=S2.node().getBoundingClientRect().width||400, L2=46, R2=W2-16;
+  const ids2=Object.keys(DWELL).sort((a,b)=>DWELL[b].v6-DWELL[a].v6), x2=d3.scaleLinear([-4.9,4.9],[L2,R2-14]);
+  [-4,-2,0,2,4].forEach(t=>{S2.append('line').attr('x1',x2(t)).attr('x2',x2(t)).attr('y1',top-6).attr('y2',H-26).attr('stroke',t?COL.faint:COL.dim).attr('stroke-width',.6);
+    S2.append('text').attr('x',x2(t)).attr('y',H-12).attr('text-anchor','middle').attr('fill',COL.dim).attr('font-size',9.5).text((t>0?'+':'')+t)});
+  S2.append('text').attr('x',x2(-4.4)).attr('y',14).attr('fill',COL.near).attr('font-size',9.5).attr('font-family','Noto Sans SC').text('← 近');
+  S2.append('text').attr('x',x2(4.4)).attr('y',14).attr('text-anchor','end').attr('fill',COL.far).attr('font-size',9.5).attr('font-family','Noto Sans SC').text('远 →');
+  ids2.forEach((id,i)=>{const d=DWELL[id],y=top+rh*(i+.5),on=id===cur,c=d.v6>0?COL.far:COL.near;
+    S2.append('text').attr('x',L2-8).attr('y',y+3.5).attr('text-anchor','end').attr('fill',on?COL.car:COL.dim).attr('font-size',10.5).attr('font-weight',on?700:400).text(ab[id]);
+    S2.append('line').attr('x1',x2(d.v3)).attr('x2',x2(d.v6)).attr('y1',y).attr('y2',y).attr('stroke',COL.dim).attr('stroke-width',1);
+    S2.append('circle').attr('cx',x2(d.v3)).attr('cy',y).attr('r',3).attr('fill',COL.un);
+    S2.append('circle').attr('cx',x2(d.v6)).attr('cy',y).attr('r',on?5:4).attr('fill',c).attr('stroke',on?COL.ink:'none');
+    S2.append('text').attr('x',x2(d.v6)+(d.v6>=d.v3?8:-8)).attr('y',y-6).attr('text-anchor',d.v6>=d.v3?'start':'end').attr('fill',on?COL.ink:COL.dim).attr('font-size',9.5).text((d.v6>0?'+':'')+d.v6.toFixed(2))});
+}
+function drawAlgo(){
+  const svg=d3.select('#algo'); svg.selectAll('*').remove(); const sd=C.sd; if(!sd) return;
+  const cx=58,cy=78,R=46, ax=[['Z交通','交通'],['Z停留时间','停留'],['Z心理','心理']], r=v=>R*(Math.max(-2.5,Math.min(2.5,v))+2.5)/5;
+  [1,.6,.2].forEach(f=>svg.append('circle').attr('cx',cx).attr('cy',cy).attr('r',R*f).attr('fill','none').attr('stroke',COL.faint).attr('stroke-width',.6));
+  svg.append('circle').attr('cx',cx).attr('cy',cy).attr('r',R*.5).attr('fill','none').attr('stroke',COL.dim).attr('stroke-dasharray','2 2').attr('stroke-width',.6);
+  ax.forEach(([k,l],i)=>{const a=-Math.PI/2+i*2*Math.PI/3;svg.append('line').attr('x1',cx).attr('y1',cy).attr('x2',cx+Math.cos(a)*R).attr('y2',cy+Math.sin(a)*R).attr('stroke',COL.faint).attr('stroke-width',.6);
+    svg.append('text').attr('x',cx+Math.cos(a)*(R+9)).attr('y',cy+Math.sin(a)*(R+9)+3).attr('text-anchor','middle').attr('fill',COL.dim).attr('font-size',8.5).attr('font-family','Noto Sans SC').text(l)});
+  const pts=ax.map(([k],i)=>{const a=-Math.PI/2+i*2*Math.PI/3;return (cx+Math.cos(a)*r(sd[k]))+','+(cy+Math.sin(a)*r(sd[k]))}).join(' ');
+  svg.append('polygon').attr('points',pts).attr('fill',sd['社会距离']>0?COL.far:COL.near).attr('fill-opacity',.22).attr('stroke',COL.ink).attr('stroke-width',1);
+  [['Z 交通',sd['Z交通']],['Z 停留',sd['Z停留时间']],['Z 心理',sd['Z心理']],['见面',Math.round(sd['见面时间_分'])+' min']].forEach(([a,b],i)=>{
+    svg.append('text').attr('x',124).attr('y',36+i*15).attr('fill',COL.dim).attr('font-size',9.5).text(a);
+    svg.append('text').attr('x',214).attr('y',36+i*15).attr('text-anchor','end').attr('fill',COL.ink).attr('font-size',10.5).text(typeof b==='number'?(b>0?'+':'')+b.toFixed(2):b)});
+  svg.append('text').attr('x',124).attr('y',112).attr('fill',COL.dim).attr('font-size',9.5).text('社会距离');
+  svg.append('text').attr('x',214).attr('y',134).attr('text-anchor','end').attr('fill',sd['社会距离']>0?COL.far:COL.near).attr('font-size',22).attr('font-weight',700).text((sd['社会距离']>0?'+':'')+sd['社会距离'].toFixed(2));
+}
+function drawFG(){
+  const [ctx,w,h]=hiDPI($('fg')); ctx.fillStyle='#000'; ctx.fillRect(0,0,w,h); const s=Math.min(w,h)/1400;
+  ctx.fillStyle=COL.ink; ctx.beginPath();
+  for(const a of C.bld){for(let i=0;i<a.length/2;i++){const X=w/2+a[2*i]*s,Y=h/2-a[2*i+1]*s;i?ctx.lineTo(X,Y):ctx.moveTo(X,Y)}ctx.closePath()} ctx.fill('evenodd');
+  ctx.strokeStyle=COL.car;ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(w/2,h/2,5,0,7);ctx.stroke();
+  ctx.fillStyle='#000';ctx.fillRect(6,h-20,78,14);ctx.fillStyle=COL.ink;ctx.fillRect(8,h-10,200*s,1.5);ctx.font='9px "JetBrains Mono",monospace';ctx.fillText('200 m',12+200*s,h-7);
+}
+function drawWords(){
+  const svg=d3.select('#words'); svg.selectAll('*').remove(); const r=$('words').getBoundingClientRect(), Wd=r.width, Hd=r.height; if(Wd<10) return; svg.attr('viewBox',`0 0 ${Wd} ${Hd}`);
+  const top=[...C.cloud].sort((a,b)=>b[3]-a[3]).slice(0,12), max=top[0][3], rh=(Hd-14)/top.length, lx=Math.min(140,Wd*.42);
+  top.forEach((d,i)=>{const y=8+i*rh, bw=(Wd-lx-30)*d[3]/max;
+    svg.append('text').attr('x',lx-6).attr('y',y+rh*.65).attr('text-anchor','end').attr('fill',d[4]===2?COL.car:d[4]===1?COL.dim:COL.mid).attr('font-size',Math.min(10,rh*.7)).text(d[0].toUpperCase().slice(0,16));
+    svg.append('rect').attr('x',lx).attr('y',y+rh*.2).attr('height',rh*.6).attr('width',bw).attr('fill',d[4]===2?COL.car:COL.ink);
+    svg.append('text').attr('x',lx+bw+4).attr('y',y+rh*.65).attr('fill',COL.dim).attr('font-size',8.5).text(d[3])});
+}
+function drawCloud(){
+  const [ctx,w,h]=hiDPI($('cloud')); ctx.clearRect(0,0,w,h);
+  const dist=cloudK==='dist', src=dist?C.cloud:(C.dcloud&&C.dcloud.cloud)||[], BW=dist?1000:760, BH=600, s=Math.min(w/BW,h/BH)*.95, ox=(w-BW*s)/2, oy=(h-BH*s)/2;
+  ctx.textBaseline='top';
+  for(const [word,x,y,fs,code] of src){ctx.font=`600 ${fs*s}px Inter,"Noto Sans SC",sans-serif`;ctx.fillStyle=dist?(code===2?COL.car:code===1?'#6f6f6b':COL.ink):(code===1?COL.far:COL.near);ctx.fillText(word,ox+x*s,oy+y*s)}
+  $('cloudTitle').textContent=`${C.cn} · ${dist?'城市特色词云':'距离词云'}`;
+  $('cloudCap').innerHTML=dist?`<span>白 = 特色词（去掉七城共有高频词）· 灰 = 地名/人名 · 橙 = 与 Sankey 情境对应（待审）· 字号 ∝ z^0.75</span>`
+    :`<span><span style="color:var(--near)">蓝 = 近 ${C.dcloud?C.dcloud.nclose:0}</span> · <span style="color:var(--far)">红 = 远 ${C.dcloud?C.dcloud.ndist:0}</span> · ${C.dcloud?C.dcloud.sub:''}</span>`;
+}
+function drawSankeys(){document.querySelectorAll('.p-sk').forEach(p=>drawSankey(p))}
+function drawSankey(panel){
+  const t=panel.dataset.t, svgEl=panel.querySelector('svg'), svg=d3.select(svgEl); svg.selectAll('*').remove();
+  const r=svgEl.getBoundingClientRect(), Wd=r.width, Hd=r.height; if(Wd<20||Hd<20) return; svg.attr('viewBox',`0 0 ${Wd} ${Hd}`);
+  const S=C.sankey&&C.sankey[t]; if(!S) return;
+  const nc=S.cols.length, nw=6, padT=6, padB=6, gap=3;
+  const colX=nc===3?[2,Wd*.47,Wd-nw-2]:[2,Wd-nw-2];
+  const nodes=S.cols.map((col,ci)=>{const avail=Hd-padT-padB-gap*(col.length-1);let y=padT;return col.map((name,i)=>{const h=Math.max(1.2,S.vals[ci][i]*avail);const n={ci,i,name,v:S.vals[ci][i],x:colX[ci],y,h};y+=h+gap;return n})});
+  const links=S.links.map(([st,a,b,key,v])=>({st,a,b,key,v})).sort((p,q)=>p.st-q.st||p.a-q.a||p.b-q.b), byT=[...links].sort((p,q)=>p.st-q.st||p.b-q.b||p.a-q.a);
+  const oo=new Map(), io=new Map();
+  for(const L of links){const s=nodes[L.st][L.a],k=L.st+'_'+L.a,o=oo.get(k)||0;L.y0=s.y+o;L.th=s.v>0?Math.max(.5,L.v/s.v*s.h):.5;oo.set(k,o+L.th)}
+  for(const L of byT){const g=nodes[L.st+1][L.b],k=(L.st+1)+'_'+L.b,o=io.get(k)||0;L.y1=g.y+o;L.th1=g.v>0?Math.max(.5,L.v/g.v*g.h):.5;io.set(k,o+L.th1)}
+  const tip=$('tip'), lg=svg.append('g'), ng=svg.append('g');
+  for(const L of links){const x0=colX[L.st]+nw,x1=colX[L.st+1],xm=(x0+x1)/2;
+    lg.append('path').attr('d',`M${x0},${L.y0}C${xm},${L.y0} ${xm},${L.y1} ${x1},${L.y1}L${x1},${L.y1+L.th1}C${xm},${L.y1+L.th1} ${xm},${L.y0+L.th} ${x0},${L.y0+L.th}Z`)
+      .attr('fill',KEYC[L.key]||COL.mid).attr('fill-opacity',.38)
+      .on('mousemove',e=>{tip.style.display='block';tip.textContent=`${S.cols[L.st][L.a]} → ${S.cols[L.st+1][L.b]} · ${L.key} · ${(L.v*100).toFixed(1)}%`;tip.style.left=(e.clientX+12)+'px';tip.style.top=(e.clientY+12)+'px'})
+      .on('mouseenter',function(){d3.select(this).attr('fill-opacity',.85)}).on('mouseleave',function(){d3.select(this).attr('fill-opacity',.38);tip.style.display='none'})}
+  nodes.forEach((col,ci)=>col.forEach(n=>{
+    const last=ci===nc-1, c=KEYC[n.name]||COL.ink;
+    ng.append('rect').attr('x',n.x).attr('y',n.y).attr('width',nw).attr('height',n.h).attr('fill',last||(t==='停留时间'&&ci===1)?c:COL.ink).append('title').text(`${n.name} ${(n.v*100).toFixed(1)}%`);
+    if(n.h<6.5) return;
+    const lab=(n.name.length>9?n.name.slice(0,8)+'…':n.name)+' '+Math.round(n.v*100)+'%';
+    ng.append('text').attr('x',last?n.x-4:n.x+nw+4).attr('y',n.y+n.h/2+3.5).attr('text-anchor',last?'end':'start').attr('font-size',Math.min(10.5,Math.max(8.5,n.h*.75))).attr('font-family','Noto Sans SC')
+      .attr('fill',last?(KEYC[n.name]||COL.ink):COL.ink).attr('stroke','#000').attr('stroke-width',2.6).attr('paint-order','stroke').text(lab);
+  }));
+  panel.querySelector('.skn').textContent=`${C.cn} · ${S.n} 句 · ${({交通:'去做什么 → 方式 → 远近',停留时间:'场景 → 方式 → 时长',心理:'情境 → 远近'})[t]}`;
+  const dur=(C.sankey.dur&&C.sankey.dur[t])||[];
+  panel.querySelector('.skd').innerHTML=`<span>${dur.length?dur.map(x=>'⏱ '+x).join('<br>'):(t==='心理'?'<span style="color:var(--far)">■</span> 远 <span style="color:var(--near)">■</span> 近 <span style="color:#77776f">■</span> 未表明 · AI 逐句细分，映射待审':'')}</span>`;
+}
+function drawStreet(){
+  $('street').src=`img/${C.id}_${streetK}.jpg`;
+  const z={move:'Z交通',stay:'Z停留时间',mind:'Z心理'}[streetK], lab={move:'交通：朋友离你多远',stay:'停留：一起待多久',mind:'心理：两人身体距离'}[streetK];
+  $('streetCap').innerHTML=`${lab} · ${z.replace('Z','Z ')} = ${C.sd?C.sd[z].toFixed(2):'—'} · <i>Higgsfield AI 生成，按算法 Z 值选档，非实拍</i>`;
+  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===streetK));
+}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{streetK=b.dataset.k;drawStreet()});
+$('cDist').onclick=()=>{cloudK='dist';$('cDist').setAttribute('aria-pressed',true);$('cNear').setAttribute('aria-pressed',false);drawCloud()};
+$('cNear').onclick=()=>{cloudK='near';$('cDist').setAttribute('aria-pressed',false);$('cNear').setAttribute('aria-pressed',true);drawCloud()};
+
+function strip(){
+  const all=CITIES.map(c=>cache[c.id]).filter(Boolean), maxA=Math.max(...all.map(d=>d.stats.car30),1);
+  $('strip').innerHTML=CITIES.map(c=>{const d=cache[c.id];if(!d)return `<button class="city" data-c="${c.id}" aria-pressed="${c.id===cur}"><span class="n">${c.ab}</span><div class="l">载入中…</div></button>`;
+    const st=d.stats, sd=d.sd?d.sd['社会距离']:0;
+    return `<button class="city" data-c="${c.id}" aria-pressed="${c.id===cur}"><span class="n">${d.en}</span><span class="zh">${d.cn}</span>
+      <div class="l" style="margin-top:8px"><span>开车 30′</span><b>${st.car30}</b></div><div class="bar"><i style="width:${st.car30/maxA*100}%;background:var(--car)"></i></div>
+      <div class="l"><span>公交 30′</span><b>${st.tr30}</b></div><div class="bar"><i style="width:${st.tr30/maxA*100}%;background:var(--transit)"></i></div>
+      <div class="l"><span>两人见面（感知）</span><b>${st.pair_perceived??'—'} min</b></div>
+      <div class="l"><span>社会距离</span><b style="color:${sd>0?'var(--far)':'var(--near)'}">${sd>0?'+':''}${sd.toFixed(2)}</b></div></button>`}).join('');
+  $('strip').querySelectorAll('.city').forEach(b=>b.onclick=()=>select(b.dataset.c));
+}
+function cityBtns(){$('cityBtns').innerHTML=CITIES.map(c=>`<button data-c="${c.id}" aria-pressed="${c.id===cur}">${c.ab}</button>`).join('');$('cityBtns').querySelectorAll('button').forEach(b=>b.onclick=()=>select(b.dataset.c))}
+function clock(){const c=CITIES.find(x=>x.id===cur);try{$('kLocal').textContent=new Intl.DateTimeFormat('en-GB',{timeZone:c.tz,hour:'2-digit',minute:'2-digit',second:'2-digit',day:'2-digit',month:'short',year:'2-digit'}).format(new Date())}catch(e){}}
+setInterval(clock,1000);
+
+async function select(id){
+  cur=id; store.set('hd-city',id); cityBtns(); strip(); note('');
+  const d=await load(id); if(cur!==id) return; C=d; loadGraph(id).catch(()=>{});
+  if(!pcache[id]){try{pcache[id]=await (await fetch(`data/${id}_posts.json`)).json()}catch(e){pcache[id]={posts:[],dens:[],n_all:0,src:''}}}
+  $('kTitle').textContent=`${d.en} · ${d.cn}`; $('pTitle').innerHTML=`${d.en}<small>${d.cn} · 城市画像</small>`; clock();
+  if(mode==='tr') {mode='car'; syncMode()}
+  view={k:1,x:0,y:0}; origin={x:0,y:0}; cursor={x:0,y:0}; warp=0; disp=C.xy.slice(); if(anim){cancelAnimationFrame(anim);anim=null}
+  size(); await compute(); updateOriginUI(); legend(); drawBase(); setCursor(0,0);
+  drawHist(); drawReach(); drawStreet(); strip();
+  $('find').textContent=FIND[id]||''; if(page==='city') drawCity();
+  if(location.hash.slice(1)!==id) history.replaceState(null,'','#'+id);
+}
+let rt; addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!C)return;if(page==="map"){size();drawBase();drawHist();drawVoices()}else drawCity()},120)});
+let page='map';
+function drawCity(){drawAlgo();drawDwell();drawFG();drawWords();drawCloud();drawSankeys();strip()}
+function showPage(pg){page=pg;$('pageMap').hidden=pg!=='map';$('pageCity').hidden=pg!=='city';$('pgMap').setAttribute('aria-pressed',pg==='map');$('pgCity').setAttribute('aria-pressed',pg==='city');
+  if(!C)return; if(pg==='city') drawCity(); else {size();drawBase();drawHist()}}
+$('pgMap').onclick=()=>showPage('map'); $('pgCity').onclick=()=>showPage('city');
+function drawReach(){if(!T||!C)return;const {x0,y0,nx}=C.g, L=[15,30,45,60], pop=[0,0,0,0], area=[0,0,0,0];let tot=0;
+  for(const c of C.cells){const w=c[5]||0;tot+=w;const v=T.raw[(c[1]-y0)*nx+(c[0]-x0)];if(isNaN(v))continue;L.forEach((t,i)=>{if(v<=t){pop[i]+=w;area[i]+=.0625}})}
+  const f=n=>n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e3?Math.round(n/1e3)+'k':Math.round(n);
+  $('reach').innerHTML=L.map((t,i)=>`<div><div class="t">${t} 分钟内</div><div class="v">${f(pop[i])}</div><div class="bar"><i style="width:${tot?pop[i]/tot*100:0}%;background:${mc()}"></i></div><div class="a">${Math.round(area[i])} km² · ${tot?Math.round(pop[i]/tot*100):0}%</div></div>`).join('');
+  $('reachCap').textContent=`${MODE_ZH[mode]} · 人数 = 计算范围内 250 m 格子人口（共 ${f(tot)}）· 百分比 = 占范围总人口`}
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(CITIES.some(c=>c.id===h)&&h!==cur)select(h)});
+addEventListener('keydown',e=>{const i=CITIES.findIndex(c=>c.id===cur);if(e.key==='ArrowRight')select(CITIES[(i+1)%7].id);if(e.key==='ArrowLeft')select(CITIES[(i+6)%7].id);if(e.key==='Escape')animateTo(C.xy,0)});
+(async()=>{
+  const h=location.hash.slice(1), saved=store.get('hd-city');
+  const start=CITIES.some(c=>c.id===h)?h:CITIES.some(c=>c.id===saved)?saved:'nyc';
+  if(document.fonts&&document.fonts.load){try{await Promise.race([document.fonts.load('600 20px Inter'),new Promise(r=>setTimeout(r,1500))])}catch(e){}}
+  await select(start);
+  for(const c of CITIES){if(!cache[c.id]){try{await load(c.id)}catch(e){}}} strip();
+})();
+</script>
+
+</html>
