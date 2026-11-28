@@ -192,6 +192,7 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
     <div class="ph"><h2>ALL GEOTAGGED POSTS<em>所有带坐标、谈到距离的帖子</em></h2></div>
     <div class="gsrc" id="gSrc"></div>
     <div class="gsrc" id="gDim"></div>
+    <div class="gsrc"><button id="gWarp" aria-pressed="false" title="按开车时间把地图和所有帖子点一起扭曲（起点 = 时间地图上的起点，默认市中心）">按时间扭曲（开车）</button></div>
     <div class="gsum" id="gSum">载入中…</div>
     <div class="glist" id="gList"></div>
     <div class="cap"><b>点地图上任意位置，看附近的帖子（放大后半径更小）</b><span>Reddit 画成空心圈，圈越大说到这里的帖子越多。坐标精度不同：微博/Instagram = 发帖打卡点；Flickr = 拍照的 GPS 位置（2004–2014 年，照片标题和描述）；Google/Yelp = 店铺位置；Airbnb = 房源位置（官方随机偏移 ≤150 m，住客评论，只保留讲通勤、距离、邻居、独处的，去掉了“热情好客”这类通用夸奖）；Reddit = 帖子里提到的街区或车站中心，只说明“说到这里”，不代表人在这里。关键词命中即收录，AI 判断远近的只有少数（红远蓝近）。</span></div>
@@ -359,12 +360,16 @@ function tAt(sm,x,y){const g=C.g,fx=x/250-g.x0,fy=y/250-g.y0,i=Math.floor(fx),j=
 function cellAt(x,y){const g=C.g,i=Math.round(x/250)-g.x0,j=Math.round(y/250)-g.y0;if(i<0||j<0||i>=g.nx||j>=g.ny)return null;const k=g.idx[j*g.nx+i];return k<0?null:C.cells[k]}
 function rawAt(x,y){if(!T)return NaN;const g=C.g,i=Math.round(x/250)-g.x0,j=Math.round(y/250)-g.y0;if(i<0||j<0||i>=g.nx||j>=g.ny)return NaN;return T.raw[j*g.nx+i]}
 const rOf=t=>t/60*C.H;
-function timeTarget(){ // warped vertex positions around origin
-  const n=C.xy.length/2, out=new Float32Array(n*2);
-  for(let i=0;i<n;i++){const x=C.xy[2*i],y=C.xy[2*i+1],t=tAt(T.sm,x,y),dx=x-origin.x,dy=y-origin.y,r=Math.hypot(dx,dy)||1;
+function warpXY(b){ // any [x,y,x,y…] in metres -> time-warped positions around origin (same rule as roads)
+  const n=b.length/2, out=new Float32Array(n*2);
+  for(let i=0;i<n;i++){const x=b[2*i],y=b[2*i+1],t=tAt(T.sm,x,y),dx=x-origin.x,dy=y-origin.y,r=Math.hypot(dx,dy)||1;
     if(isNaN(t)){out[2*i]=NaN;out[2*i+1]=NaN}else{const R=rOf(t);out[2*i]=origin.x+dx/r*R;out[2*i+1]=origin.y+dy/r*R}}
   return out;
 }
+function timeTarget(){return warpXY(C.xy)} // warped vertex positions around origin
+// point layers (social posts) that move with the warp, like road vertices
+let PL={};
+function plGet(key,make){let L=PL[key];if(!L){const b=make();L=PL[key]={base:b,disp:(warp>.5&&T)?warpXY(b):b.slice()}}return L}
 function isoOf(){
   if(T.iso) return T.iso; const g=C.g, vals=Array.from(T.sm,v=>isNaN(v)?-999:-v);
   T.iso=d3.contours().size([g.nx,g.ny]).thresholds([-60,-45,-30,-15])(vals).map(c=>({t:-c.value,rings:c.coordinates.flatMap(poly=>poly.map(ring=>ring.map(([x,y])=>[(g.x0+x-.5)*250,(g.y0+y-.5)*250])))}));
@@ -401,8 +406,10 @@ function drawBase(){
   ctx.font='11px "JetBrains Mono",monospace';ctx.textAlign='center';ctx.textBaseline='middle';
   if(w<1&&T&&page!=='posts'){const iso=isoOf();ctx.globalAlpha=1-w;ctx.strokeStyle=col;
     iso.forEach((lvl,k)=>{ctx.lineWidth=[1.4,1.2,.9,.8][k];ctx.beginPath();for(const ring of lvl.rings){ring.forEach(([x,y],i)=>{const [X,Y]=P(x,y);i?ctx.lineTo(X,Y):ctx.moveTo(X,Y)});ctx.closePath()}ctx.stroke()});ctx.globalAlpha=1}
-  if(page==='posts'){drawGeo(ctx,s,ox,oy);drawOver();return}
-  if(w<1) drawPostDots(ctx,pcache[cur],s,ox,oy,(1-w)*.9);
+  if(page==='posts'){
+    if(w>0){const [OX,OY]=P(origin.x,origin.y);ctx.globalAlpha=w*.8;ctx.strokeStyle=col;[15,30,45,60].forEach((t,k)=>{const R=rOf(t)*s;ctx.lineWidth=1;ctx.setLineDash(k===3?[]:[4,4]);ctx.beginPath();ctx.arc(OX,OY,R,0,7);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=col;ctx.fillText(t+"'",OX+R*.707+12,OY-R*.707)});ctx.globalAlpha=1}
+    drawGeo(ctx,s,ox,oy);drawOver();return}
+  drawPostDots(ctx,pcache[cur],s,ox,oy,.9);
   const [OX,OY]=P(origin.x,origin.y);
   if(w>0){ctx.globalAlpha=w;ctx.strokeStyle=col;
     [15,30,45,60].forEach((t,k)=>{const R=rOf(t)*s;ctx.lineWidth=k===3?1.4:1;ctx.setLineDash(k===3?[]:[4,4]);ctx.beginPath();ctx.arc(OX,OY,R,0,7);ctx.stroke();ctx.setLineDash([]);
@@ -426,11 +433,13 @@ function drawOver(){
 let anim=null;
 function animateTo(target,toWarp,ms=950){
   const from=disp.slice(), w0=warp; if(anim) cancelAnimationFrame(anim);
+  const LY=Object.values(PL).map(L=>({L,a:L.disp.slice(),b:toWarp>.5?warpXY(L.base):L.base}));
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches; const t0=performance.now();
   const step=now=>{let p=reduce?1:Math.min(1,(now-t0)/ms); const e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
     for(let i=0;i<disp.length;i++){const a=from[i],b=target[i];
       if(isNaN(b)) disp[i]=e>.5?NaN:a; else if(isNaN(a)) disp[i]=e<.5?NaN:b; else disp[i]=a+(b-a)*e}
-    warp=w0+(toWarp-w0)*e; drawBase(); anim=p<1?requestAnimationFrame(step):null};
+    for(const {L,a,b} of LY){const D=L.disp;for(let i=0;i<D.length;i++){const u=a[i],v=b[i];D[i]=isNaN(v)?(e>.5?NaN:u):isNaN(u)?(e<.5?NaN:v):u+(v-u)*e}}
+    warp=w0+(toWarp-w0)*e; drawBase(); anim=p<1?requestAnimationFrame(step):(gWarpBtn(),null)};
   anim=requestAnimationFrame(step);
 }
 // ---------- origin / mode ----------
@@ -576,8 +585,9 @@ function drawVSankey(near,WHO,ACT,PLA){
 }
 $('vUnk').onclick=()=>{vHideUnk=!vHideUnk;$('vUnk').setAttribute('aria-pressed',vHideUnk);vPin=false;vSel=null;drawVoices()};
 function drawPostDots(ctx,P,s,ox,oy,a){
-  if(!P) return; ctx.globalAlpha=a;
-  for(const q of P.posts){const lab=postLab(q);ctx.fillStyle=lab===1?COL.far:lab===-1?COL.near:'#9a9a94';ctx.beginPath();ctx.arc(ox+q[0]*5*s,oy-q[1]*5*s,lab?2.2:1.4,0,7);ctx.fill()}
+  if(!P||!P.posts) return; ctx.globalAlpha=a;
+  const L=plGet('v_'+cur,()=>{const b=new Float32Array(P.posts.length*2);P.posts.forEach((q,i)=>{b[2*i]=q[0]*5;b[2*i+1]=q[1]*5});return b}), D=L.disp;
+  P.posts.forEach((q,i)=>{const x=D[2*i];if(isNaN(x))return;const lab=postLab(q);ctx.fillStyle=lab===1?COL.far:lab===-1?COL.near:'#9a9a94';ctx.beginPath();ctx.arc(ox+x*s,oy-D[2*i+1]*s,lab?2.2:1.4,0,7);ctx.fill()});
   ctx.globalAlpha=1;
 }
 
@@ -742,7 +752,7 @@ async function select(id){
   if(!pcache[id]){try{pcache[id]=await (await fetch(`data/${id}_posts.json`)).json()}catch(e){pcache[id]={posts:[],dens:[],n_all:0,src:''}}}
   $('kTitle').textContent=`${d.en} · ${d.cn}`; $('pTitle').innerHTML=`${d.en}<small>${d.cn} · 城市画像</small>`; clock();
   if(mode==='tr') {mode='car'; syncMode()}
-  view={k:1,x:0,y:0}; origin={x:0,y:0}; cursor={x:0,y:0}; warp=0; disp=C.xy.slice(); if(anim){cancelAnimationFrame(anim);anim=null}
+  view={k:1,x:0,y:0}; origin={x:0,y:0}; cursor={x:0,y:0}; warp=0; disp=C.xy.slice(); PL={}; if(anim){cancelAnimationFrame(anim);anim=null}
   size(); await compute(); updateOriginUI(); legend(); drawBase(); setCursor(0,0);
   drawHist(); drawReach(); drawStreet(); strip();
   $('find').textContent=FIND[id]||''; if(page==='city') drawCity(); if(page==='posts') gLoad(id);
@@ -753,7 +763,7 @@ let page='map';
 function drawCity(){drawAlgo();drawDwell();drawFG();drawWords();drawCloud();drawSankeys();strip()}
 function showPage(pg){page=pg;$('pageMap').hidden=pg==='city';$('pageCity').hidden=pg!=='city';$('pageMap').classList.toggle('posts',pg==='posts');
   $('pgMap').setAttribute('aria-pressed',pg==='map');$('pgPosts').setAttribute('aria-pressed',pg==='posts');$('pgCity').setAttribute('aria-pressed',pg==='city');
-  if(!C)return; if(pg==='city') drawCity(); else {size();if(pg==='posts'){if(warp>0){warp=0;disp=C.xy.slice()}gLoad(cur)}drawBase();if(pg==='map')drawHist()}}
+  if(!C)return; if(pg==='city') drawCity(); else {size();if(pg==='posts'){gLoad(cur)}gWarpBtn();drawBase();if(pg==='map')drawHist()}}
 $('pgMap').onclick=()=>showPage('map'); $('pgPosts').onclick=()=>showPage('posts'); $('pgCity').onclick=()=>showPage('city');
 // ---- all geotagged posts layer ----
 const GCOL={'Google 评论':'#ffd43b','Yelp 评论':'#ff922b','微博 2025':'#4dabf7','微博 2020-08':'#b197fc','Instagram':'#f783ac','Flickr（YFCC）':'#69db7c','Reddit（地名）':'#f1f1ec','Airbnb 评论':'#ff6b6b'};
@@ -768,19 +778,22 @@ async function gLoad(id){
   $('gDim').querySelectorAll('button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;gDimOn[i]=1-gDimOn[i];b.setAttribute('aria-pressed',!!gDimOn[i]);drawBase();gRender()});
   gSel=null; gRender(); if(page==='posts')drawBase();
 }
+function gWarpBtn(){const b=$('gWarp');if(!b)return;b.setAttribute('aria-pressed',warp>.5);b.textContent=warp>.5?'还原成空间地图':'按时间扭曲（开车）'}
+$('gWarp').onclick=async()=>{if(!C)return;if(warp>.5){animateTo(C.xy,0)}else{if(!T)await compute();animateTo(timeTarget(),1)}};
 function gVis(P,k){return gOn[P[k+2]]&&gDimOn[P[k+3]]}
-function drawGeo(ctx,s,ox,oy){const G=geoC[cur];if(!G)return;const P=G.pts,n=P.length/5;
+function drawGeo(ctx,s,ox,oy){const G=geoC[cur];if(!G||!G.pts.length)return;const P=G.pts,n=P.length/5;
+  const D=plGet('g_'+cur,()=>{const b=new Float32Array(n*2);for(let i=0;i<n;i++){b[2*i]=P[5*i]*5;b[2*i+1]=P[5*i+1]*5}return b}).disp;
   const r=Math.max(1.2,Math.min(3,1.1*Math.sqrt(view.k)));ctx.globalAlpha=n>20000?.45:.7;
   const RI=G.src.indexOf('Reddit（地名）');
-  if(RI>=0&&gOn[RI]){const agg=new Map();for(let k=0;k<P.length;k+=5){if(P[k+2]!==RI||!gDimOn[P[k+3]])continue;const key=P[k]+','+P[k+1];agg.set(key,(agg.get(key)||0)+1)}
+  if(RI>=0&&gOn[RI]){const agg=new Map();for(let k=0;k<P.length;k+=5){if(P[k+2]!==RI||!gDimOn[P[k+3]])continue;const key=P[k]+','+P[k+1];const a=agg.get(key);if(a)a[0]++;else agg.set(key,[1,k/5])}
     ctx.strokeStyle=GCOL['Reddit（地名）'];ctx.lineWidth=1;ctx.globalAlpha=.55;
-    for(const [key,c] of agg){const [x,y]=key.split(',').map(Number);ctx.beginPath();ctx.arc(ox+x*5*s,oy-y*5*s,2+Math.sqrt(c)*1.1*Math.min(1.6,Math.sqrt(view.k)),0,7);ctx.stroke()}
+    for(const [c,i] of agg.values()){const x=D[2*i];if(isNaN(x))continue;ctx.beginPath();ctx.arc(ox+x*s,oy-D[2*i+1]*s,2+Math.sqrt(c)*1.1*Math.min(1.6,Math.sqrt(view.k)),0,7);ctx.stroke()}
     ctx.globalAlpha=n>20000?.45:.7}
   for(let si=0;si<G.src.length;si++){if(!gOn[si]||si===RI)continue;ctx.fillStyle=GCOL[G.src[si]]||'#999';
-    for(let k=0;k<P.length;k+=5){if(P[k+2]!==si||!gDimOn[P[k+3]])continue;ctx.fillRect(ox+P[k]*5*s-r/2,oy-P[k+1]*5*s-r/2,r,r)}}
+    for(let k=0,i=0;k<P.length;k+=5,i++){if(P[k+2]!==si||!gDimOn[P[k+3]])continue;const x=D[2*i];if(isNaN(x))continue;ctx.fillRect(ox+x*s-r/2,oy-D[2*i+1]*s-r/2,r,r)}}
   ctx.globalAlpha=1;
-  for(let k=0;k<P.length;k+=5){if(!P[k+4]||!gVis(P,k))continue;ctx.strokeStyle=P[k+4]>0?COL.far:COL.near;ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(ox+P[k]*5*s,oy-P[k+1]*5*s,r+2,0,7);ctx.stroke()}
-  if(gSel){const [X,Y]=[ox+gSel.x*s,oy-gSel.y*s];ctx.strokeStyle=COL.ink;ctx.setLineDash([3,3]);ctx.lineWidth=1;ctx.beginPath();ctx.arc(X,Y,gSel.R*s,0,7);ctx.stroke();ctx.setLineDash([])}
+  for(let k=0,i=0;k<P.length;k+=5,i++){if(!P[k+4]||!gVis(P,k))continue;const x=D[2*i];if(isNaN(x))continue;ctx.strokeStyle=P[k+4]>0?COL.far:COL.near;ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(ox+x*s,oy-D[2*i+1]*s,r+2,0,7);ctx.stroke()}
+  if(gSel){let gx=gSel.x,gy=gSel.y;if(warp>.5&&T){const q=warpXY([gx,gy]);if(!isNaN(q[0])){gx=q[0];gy=q[1]}}const [X,Y]=[ox+gx*s,oy-gy*s];ctx.strokeStyle=COL.ink;ctx.setLineDash([3,3]);ctx.lineWidth=1;ctx.beginPath();ctx.arc(X,Y,gSel.R*s,0,7);ctx.stroke();ctx.setLineDash([])}
 }
 async function gPick(x,y){const G=geoC[cur];if(!G)return;const R=Math.max(200,Math.min(1500,16/sc())),P=G.pts,hits=[];
   for(let k=0,i=0;k<P.length;k+=5,i++){if(!gVis(P,k))continue;const d=Math.hypot(P[k]*5-x,P[k+1]*5-y);if(d<=R)hits.push([d,i,k])}
