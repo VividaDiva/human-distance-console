@@ -60,6 +60,16 @@ button:focus-visible{outline:1px solid var(--car);outline-offset:2px}
 .p-legend{left:calc(1.6% + 290px);bottom:2.5%;padding:8px 10px;font-size:10.5px;color:var(--dim)}
 .sw{display:inline-block;width:14px;height:9px;margin-right:4px;vertical-align:-1px}
 .rightcol{right:1.2%;top:2.5%;bottom:2.5%;width:36%;display:grid;gap:10px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,.7fr) minmax(0,1.9fr);grid-template-areas:"reach reach" "hist cell" "gsv gsv"}
+.p-posts{display:none;right:1.2%;top:2.5%;bottom:2.5%;width:34%}
+.stage.posts .p-posts{display:flex}
+.stage.posts .rightcol,.stage.posts .hint,.stage.posts .p-legend,.stage.posts #pModeRow{display:none}
+.gsrc{display:flex;flex-wrap:wrap;gap:4px;padding:8px 10px 0}.gsrc button{font-size:11px;display:inline-flex;align-items:center;gap:5px}
+.gsrc button i{width:8px;height:8px;display:inline-block;border-radius:50%}.gsrc button[aria-pressed=false]{opacity:.38}
+.gsum{padding:6px 10px;font-size:11px;color:var(--dim);font-family:var(--zh);border-bottom:1px solid var(--faint)}
+.glist{overflow:auto;flex:1;min-height:0;font-family:var(--zh)}
+.gitem{padding:8px 10px;border-bottom:1px solid var(--faint);font-size:12.5px;line-height:1.5}
+.gitem .m{font-size:10.5px;color:var(--dim);display:flex;gap:8px;flex-wrap:wrap;margin-bottom:2px}.gitem .m b{font-weight:600}
+.gitem mark{background:none;color:#ffd43b}
 .p-reach{grid-area:reach}.p-hist{grid-area:hist}.p-cell{grid-area:cell}.p-gsv{grid-area:gsv}
 .reach{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:10px 4px 2px}
 .reach div{padding:0 8px;border-left:1px solid var(--faint)}
@@ -138,6 +148,7 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
   .hint{display:none}
   .p-loc{order:2;min-width:0}.p-legend{order:2}
   .rightcol{grid-column:1/-1;order:3;grid-template-rows:auto 220px 560px}
+  .stage.posts .p-posts{grid-column:1/-1;order:3;height:640px}
   .profile{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .c-cloud{grid-column:1/-1;grid-row:auto}
   .sks{grid-template-columns:minmax(0,1fr)}
@@ -156,7 +167,7 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
 
 <div class="top">
   <div class="brand">HUMAN DISTANCE<small>人与人之间的距离</small></div>
-  <div class="pages" role="group" aria-label="页面"><button id="pgMap" aria-pressed="true">时间地图 TIME MAP</button><button id="pgCity" aria-pressed="false">城市画像 CITY</button></div>
+  <div class="pages" role="group" aria-label="页面"><button id="pgMap" aria-pressed="true">时间地图 TIME MAP</button><button id="pgPosts" aria-pressed="false">帖子地图 POSTS</button><button id="pgCity" aria-pressed="false">城市画像 CITY</button></div>
   <div class="btnrow" id="cityBtns" role="group" aria-label="选择城市"></div>
 </div>
 
@@ -170,13 +181,21 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
       <dt>LOCAL</dt><dd id="kLocal">—</dd>
       <dt>ORIGIN</dt><dd id="kOrigin">—</dd>
     </dl>
-    <div class="btnrow" role="group" aria-label="出行方式">
+    <div class="btnrow" id="pModeRow" role="group" aria-label="出行方式">
       <button id="mCar" aria-pressed="true">开车</button><button id="mWalk" aria-pressed="false">步行</button><button id="mTr" aria-pressed="false">公交（仅市中心）</button>
     </div>
     <div class="btnrow"><button id="bSpace">还原地图</button><button id="bCentre">回到市中心</button></div>
     <div class="note" id="note"></div>
   </div>
 
+  <div class="f panel p-posts" id="pPosts">
+    <div class="ph"><h2>ALL GEOTAGGED POSTS<em>所有带坐标、谈到距离的帖子</em></h2></div>
+    <div class="gsrc" id="gSrc"></div>
+    <div class="gsrc" id="gDim"></div>
+    <div class="gsum" id="gSum">载入中…</div>
+    <div class="glist" id="gList"></div>
+    <div class="cap"><b>点地图上任意位置，看附近的帖子（放大后半径更小）</b><span>Reddit 画成空心圈，圈越大说到这里的帖子越多。坐标精度不同：微博/Instagram = 发帖打卡点；Google/Yelp = 店铺位置；Reddit = 帖子里提到的街区或车站中心，只说明“说到这里”，不代表人在这里。关键词命中即收录，AI 判断远近的只有少数（红远蓝近）。</span></div>
+  </div>
   <div class="f hint">点击任意一点，地图实时扭曲<small>以你点的位置为起点，离它的远近换成要花的分钟</small></div>
 
   <div class="f panel p-loc">
@@ -366,7 +385,7 @@ function drawBase(){
   if(!C||!disp) return; const ctx=base.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.fillStyle='#000'; ctx.fillRect(0,0,W,Hh);
   const s=sc(), ox=W/2+offX()+view.x, oy=Hh/2+offY()+view.y, w=warp, col=mc();
   const P=(x,y)=>[ox+x*s,oy-y*s];
-  if(w<1&&T){ // isochrone bands in space
+  if(w<1&&T&&page!=='posts'){ // isochrone bands in space
     const iso=isoOf(), A=[.15,.11,.08,.06];
     for(let k=iso.length-1;k>=0;k--){ctx.beginPath();for(const ring of iso[k].rings){ring.forEach(([x,y],i)=>{const [X,Y]=P(x,y);i?ctx.lineTo(X,Y):ctx.moveTo(X,Y)});ctx.closePath()}
       ctx.fillStyle=col;ctx.globalAlpha=(1-w)*A[k];ctx.fill('evenodd')}
@@ -380,8 +399,9 @@ function drawBase(){
   if(w<1){ctx.globalAlpha=1-w;ctx.setLineDash([3,3]);ctx.strokeStyle='rgba(141,141,135,.8)';ctx.lineWidth=.8;ctx.beginPath();
     for(const a of C.bndL)for(let i=0;i<a.length/2;i++){const [X,Y]=P(a[2*i],a[2*i+1]);i?ctx.lineTo(X,Y):ctx.moveTo(X,Y)}ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1}
   ctx.font='11px "JetBrains Mono",monospace';ctx.textAlign='center';ctx.textBaseline='middle';
-  if(w<1&&T){const iso=isoOf();ctx.globalAlpha=1-w;ctx.strokeStyle=col;
+  if(w<1&&T&&page!=='posts'){const iso=isoOf();ctx.globalAlpha=1-w;ctx.strokeStyle=col;
     iso.forEach((lvl,k)=>{ctx.lineWidth=[1.4,1.2,.9,.8][k];ctx.beginPath();for(const ring of lvl.rings){ring.forEach(([x,y],i)=>{const [X,Y]=P(x,y);i?ctx.lineTo(X,Y):ctx.moveTo(X,Y)});ctx.closePath()}ctx.stroke()});ctx.globalAlpha=1}
+  if(page==='posts'){drawGeo(ctx,s,ox,oy);drawOver();return}
   if(w<1) drawPostDots(ctx,pcache[cur],s,ox,oy,(1-w)*.9);
   const [OX,OY]=P(origin.x,origin.y);
   if(w>0){ctx.globalAlpha=w;ctx.strokeStyle=col;
@@ -472,6 +492,7 @@ mapEl.addEventListener('pointerup',e=>{const d=drag;drag=null;if(!d||d.moved||!C
     if(!best) return; [x,y]=best;
   }
   if(Math.abs(x)>C.H||Math.abs(y)>C.H) return;
+  if(page==='posts'){gPick(x,y);return}
   cursor={x,y}; setOrigin(x,y,true)});
 mapEl.addEventListener('wheel',e=>{e.preventDefault();const r=mapEl.getBoundingClientRect(),px=e.clientX-r.left-W/2-offX(),py=e.clientY-r.top-Hh/2-offY();const f=Math.exp(-e.deltaY*.0015),k2=Math.max(.7,Math.min(12,view.k*f)),ff=k2/view.k;view.x=px-(px-view.x)*ff;view.y=py-(py-view.y)*ff;view.k=k2;drawBase()},{passive:false});
 $('mCar').onclick=()=>setMode('car'); $('mWalk').onclick=()=>setMode('walk'); $('mTr').onclick=()=>setMode('tr');
@@ -724,15 +745,58 @@ async function select(id){
   view={k:1,x:0,y:0}; origin={x:0,y:0}; cursor={x:0,y:0}; warp=0; disp=C.xy.slice(); if(anim){cancelAnimationFrame(anim);anim=null}
   size(); await compute(); updateOriginUI(); legend(); drawBase(); setCursor(0,0);
   drawHist(); drawReach(); drawStreet(); strip();
-  $('find').textContent=FIND[id]||''; if(page==='city') drawCity();
+  $('find').textContent=FIND[id]||''; if(page==='city') drawCity(); if(page==='posts') gLoad(id);
   if(location.hash.slice(1)!==id) history.replaceState(null,'','#'+id);
 }
-let rt; addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!C)return;if(page==="map"){size();drawBase();drawHist();drawVoices()}else drawCity()},120)});
+let rt; addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!C)return;if(page==="map"){size();drawBase();drawHist();drawVoices()}else if(page==="posts"){size();drawBase()}else drawCity()},120)});
 let page='map';
 function drawCity(){drawAlgo();drawDwell();drawFG();drawWords();drawCloud();drawSankeys();strip()}
-function showPage(pg){page=pg;$('pageMap').hidden=pg!=='map';$('pageCity').hidden=pg!=='city';$('pgMap').setAttribute('aria-pressed',pg==='map');$('pgCity').setAttribute('aria-pressed',pg==='city');
-  if(!C)return; if(pg==='city') drawCity(); else {size();drawBase();drawHist()}}
-$('pgMap').onclick=()=>showPage('map'); $('pgCity').onclick=()=>showPage('city');
+function showPage(pg){page=pg;$('pageMap').hidden=pg==='city';$('pageCity').hidden=pg!=='city';$('pageMap').classList.toggle('posts',pg==='posts');
+  $('pgMap').setAttribute('aria-pressed',pg==='map');$('pgPosts').setAttribute('aria-pressed',pg==='posts');$('pgCity').setAttribute('aria-pressed',pg==='city');
+  if(!C)return; if(pg==='city') drawCity(); else {size();if(pg==='posts'){if(warp>0){warp=0;disp=C.xy.slice()}gLoad(cur)}drawBase();if(pg==='map')drawHist()}}
+$('pgMap').onclick=()=>showPage('map'); $('pgPosts').onclick=()=>showPage('posts'); $('pgCity').onclick=()=>showPage('city');
+// ---- all geotagged posts layer ----
+const GCOL={'Google 评论':'#ffd43b','Yelp 评论':'#ff922b','微博 2025':'#4dabf7','微博 2020-08':'#b197fc','Instagram':'#f783ac','Reddit（地名）':'#f1f1ec'};
+const GDIM=['时间','社交','两者','其他'];
+const geoC={}, gchunk={}; let gOn=null, gDimOn=[1,1,1,1], gSel=null;
+async function gLoad(id){
+  if(!geoC[id]){$('gSum').textContent='载入中…';try{geoC[id]=await (await fetch(`data/geo/${id}_pts.json`)).json()}catch(e){geoC[id]={src:[],pts:[],n:{},n_all:{},ch:2000}}}
+  const G=geoC[id]; if(cur!==id)return; if(!gOn||gOn.length!==G.src.length)gOn=G.src.map(()=>1);
+  $('gSrc').innerHTML=G.src.map((s,i)=>G.n[s]?`<button data-i="${i}" aria-pressed="${!!gOn[i]}"><i style="${s.startsWith('Reddit')?'border:1px solid '+GCOL[s]:'background:'+GCOL[s]}"></i>${s} ${G.n[s].toLocaleString()}</button>`:'').join('');
+  $('gSrc').querySelectorAll('button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;gOn[i]=1-gOn[i];b.setAttribute('aria-pressed',!!gOn[i]);drawBase();gRender()});
+  $('gDim').innerHTML=GDIM.map((d,i)=>`<button data-i="${i}" aria-pressed="${!!gDimOn[i]}" title="命中的关键词类型">${d}词</button>`).join('');
+  $('gDim').querySelectorAll('button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;gDimOn[i]=1-gDimOn[i];b.setAttribute('aria-pressed',!!gDimOn[i]);drawBase();gRender()});
+  gSel=null; gRender(); if(page==='posts')drawBase();
+}
+function gVis(P,k){return gOn[P[k+2]]&&gDimOn[P[k+3]]}
+function drawGeo(ctx,s,ox,oy){const G=geoC[cur];if(!G)return;const P=G.pts,n=P.length/5;
+  const r=Math.max(1.2,Math.min(3,1.1*Math.sqrt(view.k)));ctx.globalAlpha=n>20000?.45:.7;
+  const RI=G.src.indexOf('Reddit（地名）');
+  if(RI>=0&&gOn[RI]){const agg=new Map();for(let k=0;k<P.length;k+=5){if(P[k+2]!==RI||!gDimOn[P[k+3]])continue;const key=P[k]+','+P[k+1];agg.set(key,(agg.get(key)||0)+1)}
+    ctx.strokeStyle=GCOL['Reddit（地名）'];ctx.lineWidth=1;ctx.globalAlpha=.55;
+    for(const [key,c] of agg){const [x,y]=key.split(',').map(Number);ctx.beginPath();ctx.arc(ox+x*5*s,oy-y*5*s,2+Math.sqrt(c)*1.1*Math.min(1.6,Math.sqrt(view.k)),0,7);ctx.stroke()}
+    ctx.globalAlpha=n>20000?.45:.7}
+  for(let si=0;si<G.src.length;si++){if(!gOn[si]||si===RI)continue;ctx.fillStyle=GCOL[G.src[si]]||'#999';
+    for(let k=0;k<P.length;k+=5){if(P[k+2]!==si||!gDimOn[P[k+3]])continue;ctx.fillRect(ox+P[k]*5*s-r/2,oy-P[k+1]*5*s-r/2,r,r)}}
+  ctx.globalAlpha=1;
+  for(let k=0;k<P.length;k+=5){if(!P[k+4]||!gVis(P,k))continue;ctx.strokeStyle=P[k+4]>0?COL.far:COL.near;ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(ox+P[k]*5*s,oy-P[k+1]*5*s,r+2,0,7);ctx.stroke()}
+  if(gSel){const [X,Y]=[ox+gSel.x*s,oy-gSel.y*s];ctx.strokeStyle=COL.ink;ctx.setLineDash([3,3]);ctx.lineWidth=1;ctx.beginPath();ctx.arc(X,Y,gSel.R*s,0,7);ctx.stroke();ctx.setLineDash([])}
+}
+async function gPick(x,y){const G=geoC[cur];if(!G)return;const R=Math.max(200,Math.min(1500,16/sc())),P=G.pts,hits=[];
+  for(let k=0,i=0;k<P.length;k+=5,i++){if(!gVis(P,k))continue;const d=Math.hypot(P[k]*5-x,P[k+1]*5-y);if(d<=R)hits.push([d,i,k])}
+  hits.sort((a,b)=>a[0]-b[0]);gSel={x,y,R,hits};drawBase();
+  const need=[...new Set(hits.slice(0,80).map(h=>Math.floor(h[1]/G.ch)))].filter(c=>!gchunk[cur+'_'+c]);
+  if(need.length){$('gList').innerHTML='<div class="gitem">载入原文…</div>';const id=cur;await Promise.all(need.map(async c=>{try{gchunk[id+'_'+c]=await (await fetch(`data/geo/${id}_${c}.json`)).json()}catch(e){gchunk[id+'_'+c]=[]}}));if(cur!==id)return}
+  gRender()}
+function gRender(){const G=geoC[cur];if(!G)return;
+  const tot=G.src.reduce((a,s)=>a+(G.n[s]||0),0), all=Object.values(G.n_all||{}).reduce((a,b)=>a+b,0);
+  if(!gSel){$('gSum').textContent=`${C?C.cn:''} 地图范围内 ${tot.toLocaleString()} 个点（全城 ${all.toLocaleString()}）· 点地图看附近帖子`;$('gList').innerHTML='';return}
+  const hs=gSel.hits.filter(h=>gVis(G.pts,h[2])), by={};hs.forEach(h=>{const s=G.src[G.pts[h[2]+2]];by[s]=(by[s]||0)+1});
+  $('gSum').textContent=`半径 ${Math.round(gSel.R)} m 内 ${hs.length} 条`+(hs.length?'：'+Object.entries(by).map(([s,n])=>`${s} ${n}`).join(' · '):'')+(hs.length>80?' · 显示最近 80 条':'');
+  $('gList').innerHTML=hs.slice(0,80).map(h=>{const P=G.pts,k=h[2],ch=gchunk[cur+'_'+Math.floor(h[1]/G.ch)],row=ch?ch[h[1]%G.ch]:null,src=G.src[P[k+2]],lab=P[k+4];
+    if(!row)return '';const kws=row[3]?row[3].split(', '):[];
+    return `<div class="gitem"><div class="m"><b style="color:${GCOL[src]}">${src}</b>${row[1]?`<span>${esc(row[1])}</span>`:''}${row[2]?`<span>${row[2]}</span>`:''}<span>${Math.round(h[0])} m</span>${lab?`<span style="color:${lab>0?COL.far:COL.near}">AI：${lab>0?'远':'近'}</span>`:''}${row[3]?`<span>词：${esc(row[3])}</span>`:''}</div>${hl(row[0],kws.concat(row[1]&&src.startsWith('Reddit')?[row[1]]:[]))}</div>`}).join('')||'<div class="gitem">这里没有帖子，换个地方点</div>';
+}
 function drawReach(){if(!T||!C)return;const {x0,y0,nx}=C.g, L=[15,30,45,60], pop=[0,0,0,0], area=[0,0,0,0];let tot=0;
   for(const c of C.cells){const w=c[5]||0;tot+=w;const v=T.raw[(c[1]-y0)*nx+(c[0]-x0)];if(isNaN(v))continue;L.forEach((t,i)=>{if(v<=t){pop[i]+=w;area[i]+=.0625}})}
   const f=n=>n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e3?Math.round(n/1e3)+'k':Math.round(n);
@@ -748,5 +812,3 @@ addEventListener('keydown',e=>{const i=CITIES.findIndex(c=>c.id===cur);if(e.key=
   for(const c of CITIES){if(!cache[c.id]){try{await load(c.id)}catch(e){}}} strip();
 })();
 </script>
-
-</html>
