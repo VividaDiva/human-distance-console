@@ -1,6 +1,6 @@
 // Offline shell + cached model files. Bump VER when app files change.
-const VER = 'hdw-v5';
-const SHELL = ['./', 'index.html', 'app.js', 'manifest.json', 'icon-180.png', 'icon-192.png'];
+const VER = 'hdw-v7';
+const SHELL = ['./', 'index.html', 'app.js', 'sense.js', 'manifest.json', 'icon-180.png', 'icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VER).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VER).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
