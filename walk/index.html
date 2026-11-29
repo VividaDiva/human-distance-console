@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>人际距离</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="人际距离">
+<meta name="theme-color" content="#050505">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{--bg:#050505;--panel:#101010;--ink:#f1f1ec;--dim:#8d8d87;--faint:#2a2a28;--near:#22c3b0;--far:#ff8a3d;--mid:#b8b8b2}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,"PingFang SC","Helvetica Neue",sans-serif}
+body{padding:calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 84px)}
+h1{font-size:20px;font-weight:600;letter-spacing:.02em}
+.sub{color:var(--dim);font-size:12px}
+header{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:12px}
+.view{display:none}.view.on{display:block}
+.card{background:var(--panel);border:1px solid var(--faint);border-radius:14px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center}
+.big{font-size:44px;font-weight:300;font-variant-numeric:tabular-nums;line-height:1}
+.unit{font-size:16px;color:var(--dim);margin-left:4px}
+button{font:inherit;color:var(--ink);background:#1b1b1a;border:1px solid var(--faint);border-radius:12px;padding:12px 14px}
+button:active{opacity:.7}
+.primary{background:var(--near);color:#04201c;border:none;font-weight:600;width:100%;font-size:17px;padding:15px}
+.primary.stop{background:var(--far);color:#2a1100}
+.seg{display:flex;background:#1b1b1a;border-radius:11px;padding:3px;gap:3px}
+.seg button{flex:1;border:none;background:none;padding:9px 4px;border-radius:9px;font-size:14px;color:var(--dim)}
+.seg button.on{background:#333331;color:var(--ink)}
+#camWrap{position:relative;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:3/4;max-height:44vh;margin:10px auto 0}
+#camWrap video,#camWrap canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#camMsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--dim);font-size:13px}
+.zones{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.zones button{padding:16px 8px;text-align:left;line-height:1.25}
+.zones button b{display:block;font-size:16px}
+.zones button span{font-size:12px;color:var(--dim)}
+.zones button.on{border-color:var(--ink);background:#262624}
+.zones .none{grid-column:1/3}
+.pill{display:inline-block;font-size:11px;padding:2px 7px;border-radius:99px;border:1px solid var(--faint);color:var(--dim)}
+.live{color:var(--near);border-color:var(--near)}
+svg text{fill:var(--dim);font-size:10px}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:var(--dim);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:6px 0;border-bottom:1px solid var(--faint)}td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(10,10,10,.94);border-top:1px solid var(--faint);padding:6px 8px calc(env(safe-area-inset-bottom) + 6px);backdrop-filter:blur(12px)}
+nav button{flex:1;border:none;background:none;color:var(--dim);font-size:12px;padding:8px 0}
+nav button.on{color:var(--ink)}
+nav button svg{display:block;margin:0 auto 2px}
+.note{font-size:12px;color:var(--dim);line-height:1.6}
+.note b{color:var(--mid);font-weight:500}
+select,input[type=range]{width:100%}
+select{font:inherit;color:var(--ink);background:#1b1b1a;border:1px solid var(--faint);border-radius:10px;padding:9px}
+.stat{flex:1}.stat .k{font-size:11px;color:var(--dim)}.stat .v{font-size:20px;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>人际距离</h1><div class="sub">Human Distance · 一天里离人多远</div></div>
+  <span id="recPill" class="pill">未记录</span>
+</header>
+
+<!-- ============ RECORD ============ -->
+<section id="v-rec" class="view on">
+  <div class="card">
+    <div class="row" style="justify-content:space-between;align-items:flex-end">
+      <div>
+        <div class="sub">最近的人</div>
+        <div><span id="nowD" class="big">—</span><span class="unit">米</span></div>
+      </div>
+      <div style="text-align:right">
+        <div class="sub">画面里的人</div>
+        <div><span id="nowN" class="big" style="font-size:30px">0</span></div>
+      </div>
+    </div>
+    <div class="sub" id="nowZone" style="margin-top:6px">&nbsp;</div>
+  </div>
+
+  <div class="seg" id="modeSeg">
+    <button data-m="cam" class="on">摄像头自动</button>
+    <button data-m="tap">手动点选</button>
+  </div>
+
+  <div id="camPane">
+    <div id="camWrap"><video id="vid" playsinline muted></video><canvas id="ov"></canvas><div id="camMsg">开始记录后打开后置摄像头，<br>在手机上识别画面中的人并估算距离。<br>画面不上传，只存距离数字。</div></div>
+  </div>
+  <div id="tapPane" style="display:none">
+    <div class="zones">
+      <button data-z="0.3"><b>贴身</b><span>&lt; 0.45 米 · 亲密距离</span></button>
+      <button data-z="0.8"><b>伸手可及</b><span>0.45–1.2 米 · 个人距离</span></button>
+      <button data-z="2.4"><b>几步之外</b><span>1.2–3.6 米 · 社交距离</span></button>
+      <button data-z="6"><b>远处有人</b><span>&gt; 3.6 米 · 公共距离</span></button>
+      <button data-z="none" class="none"><b>身边没人</b><span>10 米内看不到人</span></button>
+    </div>
+    <p class="note" style="margin-top:8px">点一下就记住当前状态，一直算到你点下一个。手机可以放兜里，换状态再拿出来点。</p>
+  </div>
+
+  <div style="margin-top:12px"><button id="startBtn" class="primary">开始记录</button></div>
+  <p class="note" style="margin-top:10px">记录时屏幕会保持常亮。iPhone 不允许网页在锁屏或切到别的 app 时继续用摄像头，所以请一直开着这个页面。</p>
+</section>
+
+<!-- ============ CURVE ============ -->
+<section id="v-curve" class="view">
+  <div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:6px">
+      <select id="daySel" style="width:auto;flex:1"></select>
+    </div>
+    <svg id="curve" viewBox="0 0 360 260" width="100%"></svg>
+    <div class="legend">
+      <span><i style="background:var(--near)"></i>近</span>
+      <span><i style="background:var(--far)"></i>远</span>
+      <span><i style="background:#333"></i>没人 / 没记录</span>
+      <span>虚线 = Hall 距离分区 0.45 / 1.2 / 3.6 米</span>
+    </div>
+  </div>
+  <div class="card">
+    <div class="row">
+      <div class="stat"><div class="k">记录时长</div><div class="v" id="sDur">—</div></div>
+      <div class="stat"><div class="k">中位距离</div><div class="v" id="sMed">—</div></div>
+      <div class="stat"><div class="k">伸手可及的时间</div><div class="v" id="sClose">—</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="sub" style="margin-bottom:6px">各距离区停留多久</div>
+    <svg id="zoneBar" viewBox="0 0 360 120" width="100%"></svg>
+  </div>
+  <div class="card">
+    <div class="sub" style="margin-bottom:4px">最近的几次“靠近”（1.2 米内连续 ≥ 3 秒）</div>
+    <table id="encTbl"></table>
+  </div>
+  <div class="row">
+    <button id="expCsv" style="flex:1">导出 CSV</button>
+    <button id="expJson" style="flex:1">导出 JSON</button>
+  </div>
+</section>
+
+<!-- ============ SETTINGS ============ -->
+<section id="v-set" class="view">
+  <div class="card">
+    <div class="sub">校准（可选，但建议做一次）</div>
+    <p class="note" style="margin:6px 0">请一个人站在你正前方 <b>2 米</b>，全身入镜，开始记录后点下面按钮。之后所有估算都会按这次比例修正。</p>
+    <button id="calBtn" style="width:100%">现在这个人在 2 米处 → 校准</button>
+    <div class="sub" style="margin-top:6px">当前系数 <span id="calK">1.00</span> · <a href="#" id="calReset" style="color:var(--dim)">重置</a></div>
+    <div class="note" id="calMsg" style="color:var(--near);margin-top:4px"></div>
+  </div>
+  <div class="card">
+    <div class="sub">每秒采样一次，同时记 GPS 位置（如果你允许）。</div>
+    <label class="row" style="margin-top:8px;justify-content:space-between"><span>记录位置</span><input type="checkbox" id="gpsOn" checked></label>
+  </div>
+  <div class="card">
+    <div class="sub" style="margin-bottom:6px">怎么测的，准不准</div>
+    <p class="note"><b>摄像头模式</b>：在手机上跑一个识人模型（COCO-SSD），找到画面里的人，用人框的高度换算距离：距离 ≈ 身高 1.65 米 × 焦距 ÷ 人框高度。人被截掉一半时改用肩宽。<br>
+    <b>误差</b>：全身入镜时大约 ±20–30%；太近（&lt;0.5 米）时人只露一部分，会偏远；镜头外的人（身后、侧面）测不到。所以它测的是“你面前的人离你多远”。<br>
+    <b>手动模式</b>：按 Hall 的四个人际距离分区自己判断，最稳，适合跟摄像头对照。<br>
+    <b>隐私</b>：画面不保存、不上传，只存时间、距离、人数和位置，全部留在这台手机里。换手机或清 Safari 数据会丢，记得导出。</p>
+  </div>
+  <button id="wipe" style="width:100%;color:var(--far)">删除这台手机上的全部记录</button>
+</section>
+
+<nav>
+  <button data-v="rec" class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>记录</button>
+  <button data-v="curve"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 18c3-8 5-8 7-3s4 4 5-2 3-7 6-6"/></svg>曲线</button>
+  <button data-v="set"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>说明</button>
+</nav>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>
