@@ -69,6 +69,7 @@ button:focus-visible{outline:1px solid var(--car);outline-offset:2px}
 .arSum{margin:8px 0}.arList{border-top:1px solid var(--faint)}
 .arIt{display:grid;grid-template-columns:38px 64px minmax(0,1fr) 70px 22px;gap:6px;align-items:center;font-size:12px;padding:4px 0;border-bottom:1px solid var(--faint)}.arIt.on{background:#141413}
 .arIt select{background:#000;color:var(--ink);border:1px solid var(--rule);font:inherit;font-size:11.5px;padding:2px}.arIt button{padding:0 4px;font-size:12px}
+.arDay{border:1px solid var(--faint);padding:6px 8px;margin:6px 0}
 .arLeg{font-size:10.5px;color:var(--dim);margin-top:8px}
 @media (max-width:1180px){.around{grid-template-columns:minmax(0,1fr);height:auto}.arMap{aspect-ratio:1/1}}
 .p-story{display:none;right:1.2%;top:2.5%;bottom:2.5%;width:34%}
@@ -279,7 +280,8 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
     <div class="ph"><h2>AROUND ME 360°<em>以人为中心：四周的人离我多远</em></h2></div>
     <div class="arBody">
       <p class="stp">距离是 360° 的：身后、身侧的人也在影响你，眼睛和手机镜头只看到前面一小块（<span style="color:var(--ink)">白色扇形</span>）。灰色空心柱 = 实际站的位置，彩色实心柱 = 加上交流后<b>感觉</b>的位置。</p>
-      <div class="arRow" role="group" aria-label="场景"><button data-s="metro">地铁站台</button><button data-s="cafe">咖啡馆</button><button data-s="walk">一个人散步 + 远方视频</button><button data-s="empty">清空自己摆</button></div>
+      <div class="arRow" role="group" aria-label="场景"><button data-s="metro">地铁站台</button><button data-s="cafe">咖啡馆</button><button data-s="walk">一个人散步 + 远方视频</button><button data-s="empty">清空自己摆</button><button id="arImp" title="选手机 app 导出的 JSON 或 Mac 视频分析的 hd_import_*.json。只在你的浏览器里读，不上传">导入我的走路数据</button><input type="file" id="arFile" accept=".json,application/json" hidden></div>
+      <div class="arDay" id="arDay" hidden><div class="stctl"><span class="arL" id="arT0">—</span><input id="arT" type="range" min="0" max="0" value="0" aria-label="时间"><span class="arL" id="arT1">—</span></div><div class="arRow"><button id="arPlay">▶ 播放这一天</button><span class="arL" id="arNow"></span></div><div id="arDaySum"></div></div>
       <div class="stctl"><span class="arL">只算身体距离</span><input id="arW" type="range" min="0" max="100" value="100" aria-label="交流的作用"><span class="arL">加上交流</span></div>
       <div class="arRow"><button id="arFov" aria-pressed="false">只看眼前（视野 70°）</button><button id="arSpin" aria-pressed="true">自动旋转</button></div>
       <div class="arSum" id="arSum"></div>
@@ -931,10 +933,10 @@ const ARS={
   empty:[]};
 function arPerceived(p){const t=IT[p.it],d=p.d,w=AR.w;if(t.push)return d*Math.pow(t.push,w);if(!t.zone||t.zone>=d)return d;return Math.pow(d,1-w)*Math.pow(t.zone,w)}
 const RMAX=12; function arR(d){return Math.min(1.08,Math.log(1+d/0.3)/Math.log(1+RMAX/0.3))} // 0..1 radial (log); >12 m → edge
-function arSet(name){AR.people=ARS[name].map(([d,a,it])=>({d,a:a*Math.PI/180,it}));AR.sel=-1;document.querySelectorAll('#pageAround [data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===name));arPanel();arDraw()}
+function arSet(name){AR.day=null;AR.dots=null;if($('arDay'))$('arDay').hidden=true;AR.people=ARS[name].map(([d,a,it])=>({d,a:a*Math.PI/180,it}));AR.sel=-1;document.querySelectorAll('#pageAround [data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===name));arPanel();arDraw()}
 function arProj(x,y,z,W,H){ // world: x right, y forward, z up (units: radial 0..1)
   const cy=Math.cos(AR.yaw),sy=Math.sin(AR.yaw),X=x*cy-y*sy,Y=x*sy+y*cy,cp=Math.cos(AR.pitch),sp=Math.sin(AR.pitch);
-  const Yv=Y*cp-z*sp, Zv=Y*sp+z*cp, s=Math.min(W*.5,H*.56)*AR.zoom, f=3.2/(3.2+Yv*.6);
+  const Yv=Y*cp-z*sp, Zv=Y*sp+z*cp, s=Math.min(W*.45,H*.5)*AR.zoom, f=3.2/(3.2+Yv*.6);
   return [W/2+X*s*f, H*.56-Zv*s*f, Yv]}
 function arDraw(){
   const cv=$('arCv'); if(!cv||$('pageAround').hidden)return; const r=cv.parentElement.getBoundingClientRect(),dp=Math.min(2,devicePixelRatio||1);
@@ -955,6 +957,8 @@ function arDraw(){
   {const [x,y]=P(0,1.12,0);ctx.fillStyle='#8d8d87';ctx.textAlign='center';ctx.fillText('前方（眼睛 / 手机看得到）',x,y);const [bx,by]=P(0,-1.14,0);ctx.fillText('身后',bx,by);ctx.textAlign='left'}
   // personal bubble dome (radius = personal zone)
   const rb=arR(1.2);ctx.strokeStyle='rgba(34,195,176,.25)';for(let e=1;e<=3;e++){const el=e/4*Math.PI/2,rr=rb*Math.cos(el),z=rb*Math.sin(el)*.8;ctx.beginPath();for(let k=0;k<=64;k++){const a=k/64*2*Math.PI,[x,y]=P(Math.sin(a)*rr,Math.cos(a)*rr,z);k?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()}
+  if(AR.day&&AR.dots){ctx.fillStyle='rgba(241,241,236,.16)';for(const [a,d] of AR.dots){const rr=arR(d),[x,y]=P(Math.sin(a)*rr,Math.cos(a)*rr,0);ctx.fillRect(x-1,y-1,2,2)}
+    if(AR.day.abs){const [nx,ny]=P(0,1.2,0);ctx.fillStyle='#8d8d87';ctx.textAlign='center';ctx.fillText('北',nx,ny-10);ctx.textAlign='left'}}
   // people, painter's order by depth
   const items=AR.people.map((p,i)=>{const pr=arPerceived(p),r0=arR(p.d),r1=arR(pr);return {p,i,pr,r0,r1,dep:P(Math.sin(p.a)*r1,Math.cos(p.a)*r1,0)[2]}}).sort((a,b)=>b.dep-a.dep);
   const inFov=a=>{let x=((a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;return Math.abs(x)<=fv};
@@ -1007,6 +1011,33 @@ function arGo(to){const w0=AR.w,t0=performance.now();const st=n=>{const p=Math.m
   arLegend();arSet('metro');requestAnimationFrame(arTick);
 })();
 function arEnter(){arDraw()}
+// ---- walk-app import (local only) ----
+function arLoadDay(arr){
+  const S=(Array.isArray(arr)?arr:arr.samples||arr.data||[]).filter(r=>r&&r.t!=null).sort((a,b)=>a.t-b.t); if(!S.length){alert('文件里没有找到采样');return}
+  const abs=S.some(r=>r.hdg!=null); AR.day={S,abs}; AR.spin=false; $('arSpin').setAttribute('aria-pressed',false);
+  const dots=[];S.forEach(r=>(r.ppl||[]).forEach(([b,d])=>{if(d!=null&&isFinite(d))dots.push([b*Math.PI/180,d])}));
+  const step=Math.max(1,Math.ceil(dots.length/5000));AR.dots=dots.filter((_,i)=>i%step===0);
+  const t=$('arT');t.max=S.length-1;t.value=0;$('arDay').hidden=false;
+  const f=ms=>new Date(ms).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});$('arT0').textContent=f(S[0].t);$('arT1').textContent=f(S[S.length-1].t);
+  // day summary: share of seconds with nearest person in each zone, voice seconds
+  const Z=[0,0,0,0,0];let v=0,fs=0,ds=0,nn=0;S.forEach(r=>{const d=r.d;if(d==null){Z[4]++}else Z[d<.45?0:d<1.2?1:d<3.6?2:3]++;if(r.v===1)v++;if(d!=null&&r.f!=null){fs+=Math.log(Math.max(.1,r.f));ds+=Math.log(Math.max(.1,d));nn++}});
+  const N=S.length,pc=k=>Math.round(Z[k]/N*100);
+  $('arDaySum').innerHTML=`<dl class="stk2"><dt>记录</dt><dd>${N.toLocaleString()} 秒 · ${dots.length.toLocaleString()} 次看到人 · ${abs?'按指南针方向（北在前）':'方向相对镜头（0° = 前方）'}</dd>
+   <dt>最近的人在</dt><dd>亲密 ${pc(0)}% · 个人 ${pc(1)}% · 社交 ${pc(2)}% · 公共 ${pc(3)}% · 没看到人 ${pc(4)}%</dd>
+   <dt>听到说话</dt><dd>${v.toLocaleString()} 秒（${Math.round(v/N*100)}%）</dd>${nn?`<dt>平均距离（几何）</dt><dd>${arFmt(Math.exp(ds/nn))} → 感觉 <span style="color:var(--near)">${arFmt(Math.exp(fs/nn))}</span></dd>`:''}</dl>
+   <p class="stleg">灰点 = 这一天所有看到过的人（实际位置）。镜头视野约 55°，四周的人只有转身时才会被录到；听到说话分不清是不是你自己在聊。感觉距离用 app 里的假设：听到说话时最近的人按 1.2 m 算。</p>`;
+  arAt(0);
+}
+function arAt(i){const D=AR.day;if(!D)return;const r=D.S[i];AR.people=(r.ppl||[]).filter(q=>q[1]!=null).map(([b,d])=>({d,a:b*Math.PI/180,it:r.v===1?'talk':'none'}));
+  if(!AR.people.length&&r.v===1)AR.people=[{d:1e7,a:Math.PI,it:'video'}];
+  AR.sel=-1;$('arNow').textContent=new Date(r.t).toLocaleTimeString('zh-CN')+` · 看到 ${r.n??AR.people.length} 人${r.v===1?' · 听到说话':''}${r.d!=null?' · 最近 '+arFmt(r.d):''}`;arPanel();arDraw()}
+let arPlayT=null;
+$('arImp').onclick=()=>$('arFile').click();
+$('arFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{arLoadDay(JSON.parse(await f.text()));document.querySelectorAll('#pageAround [data-s]').forEach(b=>b.setAttribute('aria-pressed',false))}catch(err){alert('读不了这个文件：'+err.message)}};
+$('arT').oninput=e=>arAt(+e.target.value);
+$('arPlay').onclick=()=>{if(arPlayT){clearInterval(arPlayT);arPlayT=null;$('arPlay').textContent='▶ 播放这一天';return}$('arPlay').textContent='❚❚ 暂停';
+  const t=$('arT'),stepN=Math.max(1,Math.round(AR.day.S.length/600));arPlayT=setInterval(()=>{let v=+t.value+stepN;if(v>+t.max){v=+t.max;clearInterval(arPlayT);arPlayT=null;$('arPlay').textContent='▶ 播放这一天'}t.value=v;arAt(v)},50)};
+
 // ---- all geotagged posts layer ----
 const GCOL={'Google 评论':'#ffd43b','Yelp 评论':'#ff8787','微博 2025':'#e599f7','微博 2020-08':'#9775fa','Instagram':'#f783ac','Flickr（YFCC）':'#a9e34b','Reddit（地名）':'#f1f1ec','Airbnb 评论':'#74c0fc'}; // source colours avoid red/blue, which mean AI 远/近
 const GDIM=['时间','社交','两者','其他'];
