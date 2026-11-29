@@ -10,7 +10,7 @@
 /* Layout: the map fills the whole first screen; instrument panels float over it (title top-left, word cloud top-centre, three Sankeys down the right edge). Click anywhere = new origin, map warps into time. Single dark look on purpose. */
 :root{
   --bg:#050505; --ink:#f1f1ec; --dim:#8d8d87; --faint:#3a3a37; --rule:rgba(241,241,236,.62); --glass:rgba(0,0,0,.84);
-  --car:#ff7a2f; --transit:#45a8ff; --walk:#d9d36a; --far:#ff5547; --near:#4aa3ff; --mid:#b8b8b2;
+  --car:#ffe066; --transit:#45a8ff; --walk:#dee2e6; --far:#ff8a3d; --near:#22c3b0; --mid:#b8b8b2;
   --mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,"Noto Sans SC","PingFang SC","Microsoft YaHei",monospace;
   --zh:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
   color-scheme:dark;
@@ -81,7 +81,7 @@ button:focus-visible{outline:1px solid var(--car);outline-offset:2px}
 .stage.posts .rightcol,.stage.posts .hint,.stage.posts .p-legend,.stage.posts #pModeRow{display:none}
 .gsrc{display:flex;flex-wrap:wrap;gap:4px;padding:8px 10px 0}.gsrc button{font-size:11px;display:inline-flex;align-items:center;gap:5px}
 .gsrc button i{width:8px;height:8px;display:inline-block;border-radius:50%}.gsrc button[aria-pressed=false]{opacity:.38}
-.gstay{align-items:center}.stk{font-size:11px;color:var(--dim);display:inline-flex;align-items:center;gap:4px;margin-right:8px}.stk i{display:inline-block;width:9px;height:9px}.stk .st1{border:1.6px solid #fff;transform:rotate(45deg)}.stk .st2{border:1.6px dashed #fff;transform:rotate(45deg)}.stk .st3{border:1.6px solid #ffd8a8}.stk .st4{border:1.6px dashed #ffd8a8}
+.gstay{align-items:center}.stk{font-size:11px;color:var(--dim);display:inline-flex;align-items:center;gap:4px;margin-right:8px}.stk i{display:inline-block;width:9px;height:9px}.stk .st1{border:1.6px solid #fff;transform:rotate(45deg)}.stk .st2{border:1.6px dashed #fff;transform:rotate(45deg)}.stk .st3{border:1.6px solid #d0bfff}.stk .st4{border:1.6px dashed #d0bfff}
 .gsum{padding:6px 10px;font-size:11px;color:var(--dim);font-family:var(--zh);border-bottom:1px solid var(--faint)}
 .glist{overflow:auto;flex:1;min-height:0;font-family:var(--zh)}
 .gitem{padding:8px 10px;border-bottom:1px solid var(--faint);font-size:12.5px;line-height:1.5}
@@ -214,7 +214,7 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
     <div class="gsrc"><button id="gWarp" aria-pressed="false" title="按开车时间把地图和所有帖子点一起扭曲（起点 = 时间地图上的起点，默认市中心）">按时间扭曲（开车）</button></div>
     <div class="gsum" id="gSum">载入中…</div>
     <div class="glist" id="gList"></div>
-    <div class="cap"><b>点地图上任意位置，看附近的帖子（放大后半径更小）</b><span>Reddit 画成空心圈，圈越大说到这里的帖子越多。坐标精度不同：微博/Instagram = 发帖打卡点；Flickr = 拍照的 GPS 位置（2004–2014 年，照片标题和描述）；Google/Yelp = 店铺位置；Airbnb = 房源位置（官方随机偏移 ≤150 m，住客评论，只保留讲通勤、距离、邻居、独处的，去掉了“热情好客”这类通用夸奖）；Reddit = 帖子里提到的街区或车站中心，只说明“说到这里”，不代表人在这里。实心点颜色只代表来源；白色菱形 = 停留·共处（实线久、虚线短），杏色方框 = 停留·等人（实线久、虚线短），从原文“待了几个小时 / 匆匆一面 / 等了一小时”等说法用规则判，较少且待审；外面套红圈 = AI 判断在说“远”，蓝圈 = 说“近”，没圈 = 只命中关键词、没判断。</span></div>
+    <div class="cap"><b>点地图上任意位置，看附近的帖子（放大后半径更小）</b><span>Reddit 画成空心圈，圈越大说到这里的帖子越多。坐标精度不同：微博/Instagram = 发帖打卡点；Flickr = 拍照的 GPS 位置（2004–2014 年，照片标题和描述）；Google/Yelp = 店铺位置；Airbnb = 房源位置（官方随机偏移 ≤150 m，住客评论，只保留讲通勤、距离、邻居、独处的，去掉了“热情好客”这类通用夸奖）；Reddit = 帖子里提到的街区或车站中心，只说明“说到这里”，不代表人在这里。实心点颜色只代表来源；白色菱形 = 停留·共处（实线久、虚线短），淡紫方框 = 停留·等人（实线久、虚线短），从原文“待了几个小时 / 匆匆一面 / 等了一小时”等说法用规则判，较少且待审；外面套橙圈 = AI 判断在说“远”，青圈 = 说“近”，没圈 = 只命中关键词、没判断。</span></div>
   </div>
   <div class="f panel p-story" id="pStory">
     <div class="ph"><h2>交通近，人情远<em>城市越密，交通距离越短，心理距离越长</em></h2></div>
@@ -319,7 +319,7 @@ const FIND={nyc:'纽约：subway 是最突出的特色词（z≈60），但交�
  shanghai:'上海（一半是微博）：停留句 83% 是真正"一起待"，交通句 72% 说远。',toronto:'多伦多：交通句占 34%，孤独类占心理句 19%，ttc / go train 是特色词。',
  la:'洛杉矶：开车占交通句 36%，从市中心 30 分钟开车能到 258 km²，公交只有 72 km²。',seattle:'西雅图："seattle freeze" 是特色短语，"他人冷淡"占心理句 15%（其他城 4–7%）。',
  edinburgh:'爱丁堡：pub 类词突出，步行占交通句 16%。'};
-const COL={car:'#ff7a2f',tr:'#45a8ff',walk:'#d9d36a',far:'#ff5547',near:'#4aa3ff',mid:'#b8b8b2',un:'#5a5a56',ink:'#f1f1ec',dim:'#8d8d87',faint:'#3a3a37'};
+const COL={car:'#ffe066',tr:'#45a8ff',walk:'#dee2e6',far:'#ff8a3d',near:'#22c3b0',mid:'#b8b8b2',un:'#5a5a56',ink:'#f1f1ec',dim:'#8d8d87',faint:'#3a3a37'};
 const MODE_ZH={car:'开车',walk:'步行',tr:'公交'};
 const KEYC={'远':COL.far,'近':COL.near,'未表明':COL.un,'等人':COL.far,'一起待':COL.near,'约人·找场地':COL.mid};
 const $=id=>document.getElementById(id);
@@ -722,7 +722,7 @@ function drawCloud(){
   for(const [word,x,y,fs,code] of src){ctx.font=`600 ${fs*s}px Inter,"Noto Sans SC",sans-serif`;ctx.fillStyle=dist?(code===2?COL.car:code===1?'#6f6f6b':COL.ink):(code===1?COL.far:COL.near);ctx.fillText(word,ox+x*s,oy+y*s)}
   $('cloudTitle').textContent=`${C.cn} · ${dist?'城市特色词云':'距离词云'}`;
   $('cloudCap').innerHTML=dist?`<span>白 = 特色词（去掉七城共有高频词）· 灰 = 地名/人名 · 橙 = 与 Sankey 情境对应（待审）· 字号 ∝ z^0.75</span>`
-    :`<span><span style="color:var(--near)">蓝 = 近 ${C.dcloud?C.dcloud.nclose:0}</span> · <span style="color:var(--far)">红 = 远 ${C.dcloud?C.dcloud.ndist:0}</span> · ${C.dcloud?C.dcloud.sub:''}</span>`;
+    :`<span><span style="color:var(--near)">青 = 近 ${C.dcloud?C.dcloud.nclose:0}</span> · <span style="color:var(--far)">橙 = 远 ${C.dcloud?C.dcloud.ndist:0}</span> · ${C.dcloud?C.dcloud.sub:''}</span>`;
 }
 function drawSankeys(){document.querySelectorAll('.p-sk').forEach(p=>drawSankey(p))}
 function drawSankey(panel){
@@ -891,10 +891,10 @@ async function stEnter(){await stLoad();stSel=null;view={k:1,x:0,y:0};$('stSrc')
 $('stT').onclick=()=>stGo(-1);$('stR').onclick=()=>stGo(0);$('stH').onclick=()=>stGo(1);$('stPlay').onclick=stPlayIt;
 $('stRange').oninput=e=>{if(stA){cancelAnimationFrame(stA);stA=null}stS=e.target.value/100;stSync();drawStory()};
 // ---- all geotagged posts layer ----
-const GCOL={'Google 评论':'#ffd43b','Yelp 评论':'#ff922b','微博 2025':'#e599f7','微博 2020-08':'#9775fa','Instagram':'#f783ac','Flickr（YFCC）':'#a9e34b','Reddit（地名）':'#f1f1ec','Airbnb 评论':'#20c997'}; // source colours avoid red/blue, which mean AI 远/近
+const GCOL={'Google 评论':'#ffd43b','Yelp 评论':'#ff8787','微博 2025':'#e599f7','微博 2020-08':'#9775fa','Instagram':'#f783ac','Flickr（YFCC）':'#a9e34b','Reddit（地名）':'#f1f1ec','Airbnb 评论':'#74c0fc'}; // source colours avoid red/blue, which mean AI 远/近
 const GDIM=['时间','社交','两者','其他'];
 const geoC={}, gchunk={}; let gOn=null, gDimOn=[1,1,1,1], gSel=null, gStay=0;
-const STAY=['','共处久','共处短','等人久','等人短'], STC=['#ffffff','#ffd8a8'];
+const STAY=['','共处久','共处短','等人久','等人短'], STC=['#ffffff','#d0bfff'];
 async function gLoad(id){
   if(!geoC[id]){$('gSum').textContent='载入中…';try{geoC[id]=await (await fetch(`data/geo/${id}_pts.json`)).json()}catch(e){geoC[id]={src:[],pts:[],n:{},n_all:{},ch:2000}}}
   const G=geoC[id]; if(cur!==id)return; if(!gOn||gOn.length!==G.src.length)gOn=G.src.map(()=>1);
