@@ -60,6 +60,17 @@ button:focus-visible{outline:1px solid var(--car);outline-offset:2px}
 .p-legend{left:calc(1.6% + 290px);bottom:2.5%;padding:8px 10px;font-size:10.5px;color:var(--dim)}
 .sw{display:inline-block;width:14px;height:9px;margin-right:4px;vertical-align:-1px}
 .rightcol{right:1.2%;top:2.5%;bottom:2.5%;width:36%;display:grid;gap:10px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,.7fr) minmax(0,1.9fr);grid-template-areas:"reach reach" "hist cell" "gsv gsv"}
+.around{max-width:1880px;margin:0 auto;display:grid;gap:10px;grid-template-columns:minmax(0,1fr) 430px;height:calc(100vh - 92px);min-height:620px}
+.around[hidden]{display:none}
+.arMap{position:relative;border:1px solid var(--rule);background:#000;min-height:0}.arMap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.arHint{position:absolute;left:12px;bottom:10px;font-size:11px;color:var(--dim);font-family:var(--zh);pointer-events:none}
+.arSide{display:flex;flex-direction:column;min-height:0}.arBody{overflow:auto;flex:1;min-height:0;padding:8px 10px;font-family:var(--zh)}
+.arRow{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}.arRow button{font-size:11.5px}.arL{font-size:11px;color:var(--dim);white-space:nowrap}
+.arSum{margin:8px 0}.arList{border-top:1px solid var(--faint)}
+.arIt{display:grid;grid-template-columns:38px 64px minmax(0,1fr) 70px 22px;gap:6px;align-items:center;font-size:12px;padding:4px 0;border-bottom:1px solid var(--faint)}.arIt.on{background:#141413}
+.arIt select{background:#000;color:var(--ink);border:1px solid var(--rule);font:inherit;font-size:11.5px;padding:2px}.arIt button{padding:0 4px;font-size:12px}
+.arLeg{font-size:10.5px;color:var(--dim);margin-top:8px}
+@media (max-width:1180px){.around{grid-template-columns:minmax(0,1fr);height:auto}.arMap{aspect-ratio:1/1}}
 .p-story{display:none;right:1.2%;top:2.5%;bottom:2.5%;width:34%}
 .stage.story .p-story{display:flex}
 .stage.story .rightcol,.stage.story .hint,.stage.story .p-legend,.stage.story #pModeRow,.stage.story #bSpace,.stage.story #bCentre,.stage.story .p-loc{display:none}
@@ -185,7 +196,7 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
 
 <div class="top">
   <div class="brand">HUMAN DISTANCE<small>人与人之间的距离</small></div>
-  <div class="pages" role="group" aria-label="页面"><button id="pgStory" aria-pressed="false">主线 STORY</button><button id="pgMap" aria-pressed="true">时间地图 TIME MAP</button><button id="pgPosts" aria-pressed="false">帖子地图 POSTS</button><button id="pgCity" aria-pressed="false">城市画像 CITY</button></div>
+  <div class="pages" role="group" aria-label="页面"><button id="pgStory" aria-pressed="false">主线 STORY</button><button id="pgMap" aria-pressed="true">时间地图 TIME MAP</button><button id="pgPosts" aria-pressed="false">帖子地图 POSTS</button><button id="pgCity" aria-pressed="false">城市画像 CITY</button><button id="pgAround" aria-pressed="false">身边 360° AROUND</button></div>
   <div class="btnrow" id="cityBtns" role="group" aria-label="选择城市"></div>
 </div>
 
@@ -261,6 +272,23 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
   </div>
 </div>
 
+<div class="around" id="pageAround" hidden>
+  <div class="arMap"><canvas id="arCv"></canvas>
+    <div class="arHint">拖动转视角 · 滚轮缩放 · 点地面加一个人 · 点人换交流方式</div></div>
+  <div class="panel arSide">
+    <div class="ph"><h2>AROUND ME 360°<em>以人为中心：四周的人离我多远</em></h2></div>
+    <div class="arBody">
+      <p class="stp">距离是 360° 的：身后、身侧的人也在影响你，眼睛和手机镜头只看到前面一小块（<span style="color:var(--ink)">白色扇形</span>）。灰色空心柱 = 实际站的位置，彩色实心柱 = 加上交流后<b>感觉</b>的位置。</p>
+      <div class="arRow" role="group" aria-label="场景"><button data-s="metro">地铁站台</button><button data-s="cafe">咖啡馆</button><button data-s="walk">一个人散步 + 远方视频</button><button data-s="empty">清空自己摆</button></div>
+      <div class="stctl"><span class="arL">只算身体距离</span><input id="arW" type="range" min="0" max="100" value="100" aria-label="交流的作用"><span class="arL">加上交流</span></div>
+      <div class="arRow"><button id="arFov" aria-pressed="false">只看眼前（视野 70°）</button><button id="arSpin" aria-pressed="true">自动旋转</button></div>
+      <div class="arSum" id="arSum"></div>
+      <div class="arList" id="arList"></div>
+      <div class="arLeg" id="arLeg"></div>
+    </div>
+    <div class="cap"><b>感觉距离 = 身体距离和“这种交流对应的霍尔距离”之间取折中</b><span>圈 = Edward Hall 的四个距离：亲密 0.45 m、个人 1.2 m、社交 3.6 m、公共 7.6 m。说话、对视、触碰、视频把人拉到对应的圈，戴耳机低头看手机把人推远。公式 感觉 = 身体^(1−w) × 交流圈^w，w 由上面的滑杆控制；系数是假设，不是测量，之后可以用你走路录的数据和问卷来校准。径向是对数刻度，12 m 以外压到最外圈（远方）。</span></div>
+  </div>
+</div>
 <div class="profile" id="pageCity" hidden>
   <div class="head"><h1 id="pTitle">—</h1><p id="find"></p></div>
   <div class="panel c-cloud">
@@ -791,13 +819,13 @@ async function select(id){
   $('find').textContent=FIND[id]||''; if(page==='city') drawCity(); if(page==='posts') gLoad(id); if(page==='story') stEnter();
   if(location.hash.slice(1)!==id) history.replaceState(null,'','#'+id);
 }
-let rt; addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!C)return;if(page==="map"){size();drawBase();drawHist();drawVoices()}else if(page==="posts"||page==="story"){size();drawBase()}else drawCity()},120)});
+let rt; addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!C)return;if(page==="map"){size();drawBase();drawHist();drawVoices()}else if(page==="posts"||page==="story"){size();drawBase()}else if(page==="around")arDraw();else drawCity()},120)});
 let page='map';
 function drawCity(){drawAlgo();drawDwell();drawFG();drawWords();drawCloud();drawSankeys();strip()}
-function showPage(pg){page=pg;$('pageMap').hidden=pg==='city';$('pageCity').hidden=pg!=='city';$('pageMap').classList.toggle('posts',pg==='posts');$('pageMap').classList.toggle('story',pg==='story');$('pgStory').setAttribute('aria-pressed',pg==='story');
+function showPage(pg){page=pg;$('pageMap').hidden=pg==='city'||pg==='around';$('pageCity').hidden=pg!=='city';$('pageAround').hidden=pg!=='around';$('pgAround').setAttribute('aria-pressed',pg==='around');$('pageMap').classList.toggle('posts',pg==='posts');$('pageMap').classList.toggle('story',pg==='story');$('pgStory').setAttribute('aria-pressed',pg==='story');
   $('pgMap').setAttribute('aria-pressed',pg==='map');$('pgPosts').setAttribute('aria-pressed',pg==='posts');$('pgCity').setAttribute('aria-pressed',pg==='city');
-  if(!C)return; if(pg==='story'){stEnter();return} if(pg==='city') drawCity(); else {size();if(pg==='posts'){gLoad(cur)}gWarpBtn();drawBase();if(pg==='map')drawHist()}}
-$('pgStory').onclick=()=>showPage('story'); $('pgMap').onclick=()=>showPage('map'); $('pgPosts').onclick=()=>showPage('posts'); $('pgCity').onclick=()=>showPage('city');
+  if(pg==='around'){arEnter();return} if(!C)return; if(pg==='story'){stEnter();return} if(pg==='city') drawCity(); else {size();if(pg==='posts'){gLoad(cur)}gWarpBtn();drawBase();if(pg==='map')drawHist()}}
+$('pgStory').onclick=()=>showPage('story'); $('pgAround').onclick=()=>showPage('around'); $('pgMap').onclick=()=>showPage('map'); $('pgPosts').onclick=()=>showPage('posts'); $('pgCity').onclick=()=>showPage('city');
 // ---- 主线 STORY：交通近、人情远 ----
 let ST=null, stS=0, stC={}, stSel=null, stA=null, SD=null, stPlay=0;
 const STN={nyc:'纽约',berlin:'柏林',shanghai:'上海',toronto:'多伦多',la:'洛杉矶',seattle:'西雅图',edinburgh:'爱丁堡'};
@@ -890,6 +918,95 @@ function stPick(px,py){const P=stPrep();if(!P)return;const s=sc(),ox=W/2+offX()+
 async function stEnter(){await stLoad();stSel=null;view={k:1,x:0,y:0};$('stSrc').textContent=ST[cur]?ST[cur].src:'';stSync();stScissor();stInfo();size();drawStory()}
 $('stT').onclick=()=>stGo(-1);$('stR').onclick=()=>stGo(0);$('stH').onclick=()=>stGo(1);$('stPlay').onclick=stPlayIt;
 $('stRange').oninput=e=>{if(stA){cancelAnimationFrame(stA);stA=null}stS=e.target.value/100;stSync();drawStory()};
+// ---- AROUND ME 360°：以人为中心的 3D 距离 ----
+const AR={people:[],yaw:-0.6,pitch:0.62,zoom:1,w:1,fov:false,spin:true,drag:null,anim:null,sel:-1};
+const IT={ // interaction types: zone (m) it pulls to; null = no pull; push factor for phones
+  none:{zh:'没交流',zone:null},look:{zh:'对视/点头',zone:3.6},talk:{zh:'说话',zone:1.2},laugh:{zh:'一起聊/笑',zone:.8},
+  touch:{zh:'碰到/拥抱',zone:.45},video:{zh:'视频/语音（远方）',zone:1.2},phone:{zh:'低头看手机/戴耳机',push:1.8}};
+const ITK=Object.keys(IT);
+const ARS={
+  metro:[[1.1,200,'none'],[0.6,140,'none'],[2.4,20,'phone'],[3.2,80,'phone'],[1.8,300,'look'],[5,250,'none'],[6.5,30,'none'],[0.9,-60,'phone'],[4.2,170,'talk'],[8,110,'none']],
+  cafe:[[0.9,90,'laugh'],[1.0,-90,'talk'],[2.5,30,'none'],[2.8,200,'phone'],[4,160,'look'],[6,250,'none'],[3.3,300,'phone'],[7,10,'none']],
+  walk:[[3,60,'none'],[9,210,'none'],[14,320,'none'],[6000000,135,'video'],[2.2,250,'look']],
+  empty:[]};
+function arPerceived(p){const t=IT[p.it],d=p.d,w=AR.w;if(t.push)return d*Math.pow(t.push,w);if(!t.zone||t.zone>=d)return d;return Math.pow(d,1-w)*Math.pow(t.zone,w)}
+const RMAX=12; function arR(d){return Math.min(1.08,Math.log(1+d/0.3)/Math.log(1+RMAX/0.3))} // 0..1 radial (log); >12 m → edge
+function arSet(name){AR.people=ARS[name].map(([d,a,it])=>({d,a:a*Math.PI/180,it}));AR.sel=-1;document.querySelectorAll('#pageAround [data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===name));arPanel();arDraw()}
+function arProj(x,y,z,W,H){ // world: x right, y forward, z up (units: radial 0..1)
+  const cy=Math.cos(AR.yaw),sy=Math.sin(AR.yaw),X=x*cy-y*sy,Y=x*sy+y*cy,cp=Math.cos(AR.pitch),sp=Math.sin(AR.pitch);
+  const Yv=Y*cp-z*sp, Zv=Y*sp+z*cp, s=Math.min(W*.5,H*.56)*AR.zoom, f=3.2/(3.2+Yv*.6);
+  return [W/2+X*s*f, H*.56-Zv*s*f, Yv]}
+function arDraw(){
+  const cv=$('arCv'); if(!cv||$('pageAround').hidden)return; const r=cv.parentElement.getBoundingClientRect(),dp=Math.min(2,devicePixelRatio||1);
+  if(cv.width!==Math.round(r.width*dp)||cv.height!==Math.round(r.height*dp)){cv.width=r.width*dp;cv.height=r.height*dp}
+  const W=r.width,H=r.height,ctx=cv.getContext('2d');ctx.setTransform(dp,0,0,dp,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  const P=(x,y,z)=>arProj(x,y,z,W,H);
+  // ground: radial spokes + Hall rings + far ring
+  ctx.lineWidth=1;
+  for(let k=0;k<12;k++){const a=k/12*2*Math.PI,[x0,y0]=P(0,0,0),[x1,y1]=P(Math.sin(a)*1.08,Math.cos(a)*1.08,0);ctx.strokeStyle='#1d1d1b';ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke()}
+  const RINGS=[[.45,'亲密 0.45 m'],[1.2,'个人 1.2 m'],[3.6,'社交 3.6 m'],[7.6,'公共 7.6 m'],[1e9,'远方 12 m+']];
+  ctx.font='11px "Noto Sans SC",sans-serif';
+  RINGS.forEach(([d,l],i)=>{const rr=arR(d);ctx.strokeStyle=i===4?'#55554f':'#3a3a37';ctx.setLineDash(i===4?[3,4]:[]);ctx.beginPath();
+    for(let k=0;k<=96;k++){const a=k/96*2*Math.PI,[x,y]=P(Math.sin(a)*rr,Math.cos(a)*rr,0);k?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke();ctx.setLineDash([]);
+    const [lx,ly]=P(rr*.71,-rr*.71,0);ctx.fillStyle='#77776f';ctx.fillText(l,lx+4,ly)});
+  // field of view wedge (front = +y)
+  const fv=35*Math.PI/180;ctx.fillStyle=AR.fov?'rgba(241,241,236,.14)':'rgba(241,241,236,.06)';ctx.beginPath();{const [x0,y0]=P(0,0,0);ctx.moveTo(x0,y0)}
+  for(let k=0;k<=20;k++){const a=-fv+k/20*2*fv,[x,y]=P(Math.sin(a)*1.08,Math.cos(a)*1.08,0);ctx.lineTo(x,y)}ctx.closePath();ctx.fill();
+  {const [x,y]=P(0,1.12,0);ctx.fillStyle='#8d8d87';ctx.textAlign='center';ctx.fillText('前方（眼睛 / 手机看得到）',x,y);const [bx,by]=P(0,-1.14,0);ctx.fillText('身后',bx,by);ctx.textAlign='left'}
+  // personal bubble dome (radius = personal zone)
+  const rb=arR(1.2);ctx.strokeStyle='rgba(34,195,176,.25)';for(let e=1;e<=3;e++){const el=e/4*Math.PI/2,rr=rb*Math.cos(el),z=rb*Math.sin(el)*.8;ctx.beginPath();for(let k=0;k<=64;k++){const a=k/64*2*Math.PI,[x,y]=P(Math.sin(a)*rr,Math.cos(a)*rr,z);k?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()}
+  // people, painter's order by depth
+  const items=AR.people.map((p,i)=>{const pr=arPerceived(p),r0=arR(p.d),r1=arR(pr);return {p,i,pr,r0,r1,dep:P(Math.sin(p.a)*r1,Math.cos(p.a)*r1,0)[2]}}).sort((a,b)=>b.dep-a.dep);
+  const inFov=a=>{let x=((a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;return Math.abs(x)<=fv};
+  items.forEach(({p,i,pr,r0,r1})=>{
+    const vis=!AR.fov||inFov(p.a), sx=Math.sin(p.a),sy=Math.cos(p.a), h=.16;
+    const [gx,gy]=P(sx*r0,sy*r0,0),[gx2,gy2]=P(sx*r0,sy*r0,h);
+    ctx.globalAlpha=vis?1:.12;
+    if(Math.abs(r1-r0)>.01){ctx.strokeStyle='#55554f';ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(...P(sx*r1,sy*r1,0).slice(0,2));ctx.stroke();ctx.setLineDash([]);
+      ctx.strokeStyle='#8d8d87';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx2,gy2);ctx.stroke();ctx.beginPath();ctx.arc(gx2,gy2,4,0,7);ctx.stroke()}
+    const col=pr<p.d*.95?COL.near:pr>p.d*1.05?COL.far:COL.ink, [px,py]=P(sx*r1,sy*r1,0),[px2,py2]=P(sx*r1,sy*r1,h);
+    ctx.strokeStyle=col;ctx.lineWidth=i===AR.sel?3:2;ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px2,py2);ctx.stroke();ctx.fillStyle=col;ctx.beginPath();ctx.arc(px2,py2,i===AR.sel?7:5.5,0,7);ctx.fill();
+    ctx.fillStyle='#000';ctx.beginPath();ctx.ellipse(px,py,5,2,0,0,7);ctx.fill();
+    ctx.fillStyle=col;ctx.font='11px "Noto Sans SC",sans-serif';ctx.fillText(`${IT[p.it].zh} · ${arFmt(p.d)}${Math.abs(pr-p.d)/p.d>.05?' → 感觉 '+arFmt(pr):''}`,px2+8,py2-4);
+    p._px=px2;p._py=py2;ctx.globalAlpha=1});
+  // me
+  const [mx,my]=P(0,0,0),[hx,hy]=P(0,0,.2);ctx.strokeStyle=COL.ink;ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(mx,my);ctx.lineTo(hx,hy);ctx.stroke();ctx.fillStyle=COL.ink;ctx.beginPath();ctx.arc(hx,hy,7,0,7);ctx.fill();
+  {const [fx,fy]=P(0,.09,.2);ctx.strokeStyle=COL.ink;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(fx,fy);ctx.stroke()}
+  ctx.fillStyle=COL.ink;ctx.fillText('我',hx+10,hy-6);
+}
+function arFmt(d){return d>=1000000?Math.round(d/1000).toLocaleString()+' km':d>=1000?(d/1000).toFixed(1)+' km':d>=10?Math.round(d)+' m':d.toFixed(1)+' m'}
+function arPanel(){
+  const L=AR.people; $('arList').innerHTML=L.length?L.map((p,i)=>`<div class="arIt${i===AR.sel?' on':''}" data-i="${i}"><span>${Math.round(((p.a*180/Math.PI)%360+360)%360)}°</span><span>${arFmt(p.d)}</span>
+    <select data-i="${i}" aria-label="交流方式">${ITK.map(k=>`<option value="${k}"${k===p.it?' selected':''}>${IT[k].zh}</option>`).join('')}</select><b style="color:${arPerceived(p)<p.d*.95?'var(--near)':arPerceived(p)>p.d*1.05?'var(--far)':'var(--ink)'}">${arFmt(arPerceived(p))}</b><button data-x="${i}" aria-label="删除">×</button></div>`).join(''):'<p class="stp">点左边地面，在你身边放一个人。</p>';
+  $('arList').querySelectorAll('select').forEach(s=>s.onchange=()=>{L[+s.dataset.i].it=s.value;arPanel();arDraw()});
+  $('arList').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{L.splice(+b.dataset.x,1);AR.sel=-1;arPanel();arDraw()});
+  if(!L.length){$('arSum').innerHTML='';return}
+  const near=L.filter(p=>p.d<=12), gm=a=>Math.exp(a.reduce((s,v)=>s+Math.log(v),0)/a.length);
+  const nb=L.reduce((a,p)=>p.d<a.d?p:a), np=L.reduce((a,p)=>arPerceived(p)<arPerceived(a)?p:a), back=near.filter(p=>Math.cos(p.a)<0).length, fovN=near.filter(p=>Math.abs(Math.atan2(Math.sin(p.a),Math.cos(p.a)))<=35*Math.PI/180).length;
+  $('arSum').innerHTML=`<dl class="stk2"><dt>身边 12 m 内</dt><dd>${near.length} 人 · 其中 <b>${back}</b> 人在身后，眼前视野里只有 ${fovN} 人</dd>
+   <dt>身体上最近</dt><dd>${IT[nb.it].zh} · ${arFmt(nb.d)}</dd><dt>感觉上最近</dt><dd style="color:var(--near)">${IT[np.it].zh} · ${arFmt(arPerceived(np))}${np!==nb?'（不是身体最近的那个人）':''}</dd>
+   ${near.length?`<dt>平均距离（几何）</dt><dd>${arFmt(gm(near.map(p=>p.d)))} → 感觉 ${arFmt(gm(near.map(arPerceived)))}</dd>`:''}</dl>`;
+}
+function arLegend(){$('arLeg').innerHTML=`<span style="color:var(--near)">●</span> 交流后感觉更近 <span style="color:var(--far)">●</span> 感觉更远（低头看手机） <span>●</span> 没变化 · <span style="color:#8d8d87">○</span> 实际位置`}
+function arTick(){if(AR.spin&&!AR.drag&&!$('pageAround').hidden){AR.yaw+=.0025;arDraw()}requestAnimationFrame(arTick)}
+function arGo(to){const w0=AR.w,t0=performance.now();const st=n=>{const p=Math.min(1,(n-t0)/900),e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;AR.w=w0+(to-w0)*e;$('arW').value=Math.round(AR.w*100);arPanel();arDraw();if(p<1)requestAnimationFrame(st)};requestAnimationFrame(st)}
+(function(){const cv=$('arCv');
+  cv.addEventListener('pointerdown',e=>{AR.drag={x:e.clientX,y:e.clientY,yaw:AR.yaw,pitch:AR.pitch,m:false};cv.setPointerCapture(e.pointerId)});
+  cv.addEventListener('pointermove',e=>{const d=AR.drag;if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(Math.abs(dx)+Math.abs(dy)>4)d.m=true;if(d.m){AR.yaw=d.yaw+dx*.008;AR.pitch=Math.max(.12,Math.min(1.45,d.pitch+dy*.006));arDraw()}});
+  cv.addEventListener('pointerup',e=>{const d=AR.drag;AR.drag=null;if(!d||d.m)return;const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+    let bi=-1,bd=14;AR.people.forEach((p,i)=>{const dd=Math.hypot((p._px||-99)-px,(p._py||-99)-py);if(dd<bd){bd=dd;bi=i}});
+    if(bi>=0){const p=AR.people[bi];p.it=ITK[(ITK.indexOf(p.it)+1)%ITK.length];AR.sel=bi;arPanel();arDraw();return}
+    // invert ground click: search polar grid
+    let best=null,bb=1e9;for(let a=0;a<360;a+=3)for(let rr=.05;rr<=1.05;rr+=.025){const th=a*Math.PI/180,[x,y]=arProj(Math.sin(th)*rr,Math.cos(th)*rr,0,r.width,r.height);const dd=Math.hypot(x-px,y-py);if(dd<bb){bb=dd;best=[th,rr]}}
+    if(best&&bb<20){const d=0.3*(Math.exp(best[1]*Math.log(1+RMAX/0.3))-1);AR.people.push({d:Math.max(.3,d),a:best[0],it:'none'});AR.sel=AR.people.length-1;arPanel();arDraw()}});
+  cv.addEventListener('wheel',e=>{e.preventDefault();AR.zoom=Math.max(.6,Math.min(2.5,AR.zoom*Math.exp(-e.deltaY*.0015)));arDraw()},{passive:false});
+  $('arW').oninput=e=>{AR.w=e.target.value/100;arPanel();arDraw()};
+  $('arFov').onclick=()=>{AR.fov=!AR.fov;$('arFov').setAttribute('aria-pressed',AR.fov);arDraw()};
+  $('arSpin').onclick=()=>{AR.spin=!AR.spin;$('arSpin').setAttribute('aria-pressed',AR.spin)};
+  document.querySelectorAll('#pageAround [data-s]').forEach(b=>b.onclick=()=>{arSet(b.dataset.s);if(b.dataset.s!=='empty'){AR.w=0;$('arW').value=0;arGo(1)}});
+  arLegend();arSet('metro');requestAnimationFrame(arTick);
+})();
+function arEnter(){arDraw()}
 // ---- all geotagged posts layer ----
 const GCOL={'Google 评论':'#ffd43b','Yelp 评论':'#ff8787','微博 2025':'#e599f7','微博 2020-08':'#9775fa','Instagram':'#f783ac','Flickr（YFCC）':'#a9e34b','Reddit（地名）':'#f1f1ec','Airbnb 评论':'#74c0fc'}; // source colours avoid red/blue, which mean AI 远/近
 const GDIM=['时间','社交','两者','其他'];
