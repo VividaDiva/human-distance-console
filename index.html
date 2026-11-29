@@ -60,6 +60,21 @@ button:focus-visible{outline:1px solid var(--car);outline-offset:2px}
 .p-legend{left:calc(1.6% + 290px);bottom:2.5%;padding:8px 10px;font-size:10.5px;color:var(--dim)}
 .sw{display:inline-block;width:14px;height:9px;margin-right:4px;vertical-align:-1px}
 .rightcol{right:1.2%;top:2.5%;bottom:2.5%;width:36%;display:grid;gap:10px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,.7fr) minmax(0,1.9fr);grid-template-areas:"reach reach" "hist cell" "gsv gsv"}
+.p-story{display:none;right:1.2%;top:2.5%;bottom:2.5%;width:34%}
+.stage.story .p-story{display:flex}
+.stage.story .rightcol,.stage.story .hint,.stage.story .p-legend,.stage.story #pModeRow,.stage.story #bSpace,.stage.story #bCentre,.stage.story .p-loc{display:none}
+.stbody{overflow:auto;flex:1;min-height:0;padding:8px 10px;font-family:var(--zh)}
+.stctl{display:flex;align-items:center;gap:8px}.stctl input{flex:1;accent-color:var(--ink)}
+.stctl2{display:flex;gap:6px;margin-top:6px}.stctl button,.stctl2 button{font-size:11.5px}
+#stT[aria-pressed=true]{color:#000;background:var(--ink)}#stH[aria-pressed=true]{color:var(--far);border-color:var(--far)}
+.stp{font-size:12.5px;line-height:1.6;margin:8px 0}.stleg{font-size:10.5px;color:var(--dim);line-height:1.5;margin:4px 0 10px}
+.sth2{font-size:11px;color:var(--dim);margin:6px 0 4px}
+.scgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:4px}
+.scm{display:block;text-align:left;padding:4px 5px;font-family:var(--zh)}.scm[aria-pressed=true]{border-color:var(--ink);background:#141413;color:var(--ink)}.scm[aria-pressed=false]{opacity:.8}
+.sct{display:flex;justify-content:space-between;font-size:11px;margin-bottom:2px}
+.sth{font-size:14px;margin:12px 0 4px;border-top:1px solid var(--faint);padding-top:10px}
+.stk2{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12px;margin:0 0 8px}.stk2 dt{color:var(--dim)}.stk2 dd{margin:0}.stk2 small{color:var(--dim)}
+.stq{font-size:12px;line-height:1.55;margin:6px 0;padding-left:8px;border-left:2px solid var(--far)}.stq.warm{border-left-color:var(--near)}.stq mark{background:none;color:var(--far);font-weight:600}.stq.warm mark{color:var(--near)}
 .p-posts{display:none;right:1.2%;top:2.5%;bottom:2.5%;width:34%}
 .stage.posts .p-posts{display:flex}
 .stage.posts .rightcol,.stage.posts .hint,.stage.posts .p-legend,.stage.posts #pModeRow{display:none}
@@ -150,6 +165,7 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
   .p-loc{order:2;min-width:0}.p-legend{order:2}
   .rightcol{grid-column:1/-1;order:3;grid-template-rows:auto 220px 560px}
   .stage.posts .p-posts{grid-column:1/-1;order:3;height:640px}
+  .stage.story .p-story{grid-column:1/-1;order:3;height:auto;max-height:none}.stage.story .stbody{overflow:visible}
   .profile{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .c-cloud{grid-column:1/-1;grid-row:auto}
   .sks{grid-template-columns:minmax(0,1fr)}
@@ -168,7 +184,7 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
 
 <div class="top">
   <div class="brand">HUMAN DISTANCE<small>人与人之间的距离</small></div>
-  <div class="pages" role="group" aria-label="页面"><button id="pgMap" aria-pressed="true">时间地图 TIME MAP</button><button id="pgPosts" aria-pressed="false">帖子地图 POSTS</button><button id="pgCity" aria-pressed="false">城市画像 CITY</button></div>
+  <div class="pages" role="group" aria-label="页面"><button id="pgStory" aria-pressed="false">主线 STORY</button><button id="pgMap" aria-pressed="true">时间地图 TIME MAP</button><button id="pgPosts" aria-pressed="false">帖子地图 POSTS</button><button id="pgCity" aria-pressed="false">城市画像 CITY</button></div>
   <div class="btnrow" id="cityBtns" role="group" aria-label="选择城市"></div>
 </div>
 
@@ -198,6 +214,19 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
     <div class="gsum" id="gSum">载入中…</div>
     <div class="glist" id="gList"></div>
     <div class="cap"><b>点地图上任意位置，看附近的帖子（放大后半径更小）</b><span>Reddit 画成空心圈，圈越大说到这里的帖子越多。坐标精度不同：微博/Instagram = 发帖打卡点；Flickr = 拍照的 GPS 位置（2004–2014 年，照片标题和描述）；Google/Yelp = 店铺位置；Airbnb = 房源位置（官方随机偏移 ≤150 m，住客评论，只保留讲通勤、距离、邻居、独处的，去掉了“热情好客”这类通用夸奖）；Reddit = 帖子里提到的街区或车站中心，只说明“说到这里”，不代表人在这里。实心点颜色只代表来源；白色菱形 = 停留·共处（实线久、虚线短），杏色方框 = 停留·等人（实线久、虚线短），从原文“待了几个小时 / 匆匆一面 / 等了一小时”等说法用规则判，较少且待审；外面套红圈 = AI 判断在说“远”，蓝圈 = 说“近”，没圈 = 只命中关键词、没判断。</span></div>
+  </div>
+  <div class="f panel p-story" id="pStory">
+    <div class="ph"><h2>交通近，人情远<em>城市越密，交通距离越短，心理距离越长</em></h2></div>
+    <div class="stbody">
+      <div class="stctl" role="group" aria-label="距离类型"><button id="stT" aria-pressed="false">交通距离</button><input id="stRange" type="range" min="-100" max="100" value="0" aria-label="从交通距离到人情距离"><button id="stH" aria-pressed="false">人情距离</button></div>
+      <div class="stctl2"><button id="stR" aria-pressed="true">真实空间</button><button id="stPlay">▶ 播放主线</button></div>
+      <p class="stp" id="stMode"></p>
+      <p class="stleg"><span style="color:var(--far)">●</span> 冷淡占比高于全城 <span style="color:var(--near)">●</span> 低于全城 · 颜色越实差得越多，点越大评论越多 · 虚线圈 = 离市中心 3 / 6 / 9 km，跟着变形</p>
+      <div class="sth2">剪刀差：店铺越多的格子 <span style="color:var(--ink)">— 开车到市中心分钟</span> <span style="color:var(--far)">— 冷淡占比</span></div>
+      <div class="scgrid" id="stSc"></div>
+      <div id="stInfo"></div>
+    </div>
+    <div class="cap"><b>冷淡占比 = 说到人情的评论里，说冷淡/不受欢迎的比例</b><span>来源：<span id="stSrc"></span>。“冷淡”指 felt unwelcome / rude host / not welcoming 这类说法，“人情”还包括 felt like family / warm welcome；上海用微博里的远/近关键词。每个 1 km 格子向全城平均收缩，评论少的格子不会被推太远。剪刀图按城内店铺数（POI）把 ≥100 条评论、≥500 人的格子三等分，线是相对“店铺少”那一档的倍数。规则判，待审。</span></div>
   </div>
   <div class="f hint">点击任意一点，地图实时扭曲<small>以你点的位置为起点，离它的远近换成要花的分钟</small></div>
 
@@ -389,7 +418,7 @@ function toPx(x,y){const s=sc();return [W/2+offX()+view.x+x*s, Hh/2+offY()+view.
 function toM(px,py){const s=sc();return [(px-W/2-offX()-view.x)/s, -(py-Hh/2-offY()-view.y)/s]}
 const mc=()=>mode==='car'?COL.car:mode==='walk'?COL.walk:COL.tr;
 function drawBase(){
-  if(!C||!disp) return; const ctx=base.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.fillStyle='#000'; ctx.fillRect(0,0,W,Hh);
+  if(!C||!disp) return; if(page==='story'){drawStory();return} const ctx=base.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.fillStyle='#000'; ctx.fillRect(0,0,W,Hh);
   const s=sc(), ox=W/2+offX()+view.x, oy=Hh/2+offY()+view.y, w=warp, col=mc();
   const P=(x,y)=>[ox+x*s,oy-y*s];
   if(w<1&&T&&page!=='posts'){ // isochrone bands in space
@@ -496,6 +525,7 @@ mapEl.addEventListener('pointermove',e=>{if(!C)return;const r=mapEl.getBoundingC
   if(warp<.05) setCursor(x,y);
   else {const [OX,OY]=toPx(origin.x,origin.y), t=Math.hypot(px-OX,py-OY)/sc()/C.H*60; $('lMode').textContent=`${Math.round(t)} min（此圈）`; cursor={x,y}; drawOver()}});
 mapEl.addEventListener('pointerup',e=>{const d=drag;drag=null;if(!d||d.moved||!C)return;const r=mapEl.getBoundingClientRect();
+  if(page==='story'){stPick(e.clientX-r.left,e.clientY-r.top);return}
   let [x,y]=toM(e.clientX-r.left,e.clientY-r.top);
   if(warp>.5){ // clicking a warped map: map the click back along the ray to the point whose time matches
     const dx=x-origin.x,dy=y-origin.y,tt=Math.hypot(dx,dy)/C.H*60,ang=Math.atan2(dy,dx);let best=null;
@@ -757,16 +787,104 @@ async function select(id){
   view={k:1,x:0,y:0}; origin={x:0,y:0}; cursor={x:0,y:0}; warp=0; disp=C.xy.slice(); PL={}; if(anim){cancelAnimationFrame(anim);anim=null}
   size(); await compute(); updateOriginUI(); legend(); drawBase(); setCursor(0,0);
   drawHist(); drawReach(); drawStreet(); strip();
-  $('find').textContent=FIND[id]||''; if(page==='city') drawCity(); if(page==='posts') gLoad(id);
+  $('find').textContent=FIND[id]||''; if(page==='city') drawCity(); if(page==='posts') gLoad(id); if(page==='story') stEnter();
   if(location.hash.slice(1)!==id) history.replaceState(null,'','#'+id);
 }
-let rt; addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!C)return;if(page==="map"){size();drawBase();drawHist();drawVoices()}else if(page==="posts"){size();drawBase()}else drawCity()},120)});
+let rt; addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!C)return;if(page==="map"){size();drawBase();drawHist();drawVoices()}else if(page==="posts"||page==="story"){size();drawBase()}else drawCity()},120)});
 let page='map';
 function drawCity(){drawAlgo();drawDwell();drawFG();drawWords();drawCloud();drawSankeys();strip()}
-function showPage(pg){page=pg;$('pageMap').hidden=pg==='city';$('pageCity').hidden=pg!=='city';$('pageMap').classList.toggle('posts',pg==='posts');
+function showPage(pg){page=pg;$('pageMap').hidden=pg==='city';$('pageCity').hidden=pg!=='city';$('pageMap').classList.toggle('posts',pg==='posts');$('pageMap').classList.toggle('story',pg==='story');$('pgStory').setAttribute('aria-pressed',pg==='story');
   $('pgMap').setAttribute('aria-pressed',pg==='map');$('pgPosts').setAttribute('aria-pressed',pg==='posts');$('pgCity').setAttribute('aria-pressed',pg==='city');
-  if(!C)return; if(pg==='city') drawCity(); else {size();if(pg==='posts'){gLoad(cur)}gWarpBtn();drawBase();if(pg==='map')drawHist()}}
-$('pgMap').onclick=()=>showPage('map'); $('pgPosts').onclick=()=>showPage('posts'); $('pgCity').onclick=()=>showPage('city');
+  if(!C)return; if(pg==='story'){stEnter();return} if(pg==='city') drawCity(); else {size();if(pg==='posts'){gLoad(cur)}gWarpBtn();drawBase();if(pg==='map')drawHist()}}
+$('pgStory').onclick=()=>showPage('story'); $('pgMap').onclick=()=>showPage('map'); $('pgPosts').onclick=()=>showPage('posts'); $('pgCity').onclick=()=>showPage('city');
+// ---- 主线 STORY：交通近、人情远 ----
+let ST=null, stS=0, stC={}, stSel=null, stA=null, SD=null, stPlay=0;
+const STN={nyc:'纽约',berlin:'柏林',shanghai:'上海',toronto:'多伦多',la:'洛杉矶',seattle:'西雅图',edinburgh:'爱丁堡'};
+async function stLoad(){if(!ST){try{ST=await (await fetch('data/story.json')).json()}catch(e){ST={}}}}
+function stPrep(){
+  if(stC[cur]) return stC[cur]; const S=ST[cur]; if(!S||!C) return null; const H=C.H;
+  const M=new Map(); S.cells.forEach(r=>M.set(r[0]+','+r[1],Math.log(r[6])));
+  const lf=new Map(); // smoothed log f at 1 km cell centres
+  for(let gx=-14;gx<14;gx++)for(let gy=-14;gy<14;gy++){let s=0,w=0;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const v=M.get((gx+a)+','+(gy+b)),ww=(a?1:2)*(b?1:2)*(v===undefined?.5:1);s+=(v||0)*ww;w+=ww}if(s)lf.set(gx+','+gy,s/w)}
+  const fAt=(x,y)=>{const u=x/1000-.5,v=y/1000-.5,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,g=(p,q)=>lf.get(p+','+q)||0;
+    return Math.exp(g(i,j)*(1-a)*(1-b)+g(i+1,j)*a*(1-b)+g(i,j+1)*(1-a)*b+g(i+1,j+1)*a*b)};
+  const NA=360, dr=200, NR=Math.ceil(1.7*H/dr)+2, RR=new Float32Array(NA*NR);
+  for(let a=0;a<NA;a++){const th=a/NA*2*Math.PI,cx=Math.cos(th),sy=Math.sin(th);let acc=0;RR[a*NR]=0;
+    for(let k=1;k<NR;k++){const rm=(k-.5)*dr;acc+=fAt(cx*rm,sy*rm)*dr;RR[a*NR+k]=acc}}
+  const kH=Math.round(H/dr);let m=0;for(let a=0;a<NA;a++)m+=RR[a*NR+kH];const sc=H/(m/NA);for(let i=0;i<RR.length;i++)RR[i]*=sc;
+  const warpH=b=>{const n=b.length/2,o=new Float32Array(n*2);for(let i=0;i<n;i++){const x=b[2*i],y=b[2*i+1];if(isNaN(x)){o[2*i]=o[2*i+1]=NaN;continue}
+    const r=Math.hypot(x,y)||1;let th=Math.atan2(y,x);if(th<0)th+=2*Math.PI;const fa=th/(2*Math.PI)*NA,a0=Math.floor(fa)%NA,a1=(a0+1)%NA,ta=fa-Math.floor(fa),fk=Math.min(NR-1.001,r/dr),k0=Math.floor(fk),tk=fk-k0;
+    const R0=RR[a0*NR+k0]*(1-tk)+RR[a0*NR+k0+1]*tk,R1=RR[a1*NR+k0]*(1-tk)+RR[a1*NR+k0+1]*tk,R=R0*(1-ta)+R1*ta;o[2*i]=x/r*R;o[2*i+1]=y/r*R}return o};
+  const tsm=smooth(C,fromCells(C,2));
+  const warpT=b=>{const n=b.length/2,o=new Float32Array(n*2);for(let i=0;i<n;i++){const x=b[2*i],y=b[2*i+1],t=tAt(tsm,x,y),r=Math.hypot(x,y)||1;
+    if(isNaN(t)||isNaN(x)){o[2*i]=o[2*i+1]=NaN}else{const R=t/60*H;o[2*i]=x/r*R;o[2*i+1]=y/r*R}}return o};
+  const cb=new Float32Array(S.cells.length*2);S.cells.forEach((r,i)=>{cb[2*i]=(r[0]+.5)*1000;cb[2*i+1]=(r[1]+.5)*1000});
+  const circ=[3000,6000,9000].map(R=>{const b=new Float32Array(2*181);for(let i=0;i<=180;i++){b[2*i]=Math.cos(i/90*Math.PI)*R;b[2*i+1]=Math.sin(i/90*Math.PI)*R}return {R,b,h:warpH(b),t:warpT(b)}});
+  const shares=S.cells.map(r=>r[5]).sort((a,b)=>a-b);
+  return stC[cur]={S,TT:warpT(C.xy),HT:warpH(C.xy),cb,cT:warpT(cb),cH:warpH(cb),circ,cd:new Float32Array(cb.length),q90:shares[Math.floor(shares.length*.9)]||S.p0*2};
+}
+function stLerp(base,T,Hh2,s,out){const t=Math.abs(s),B=s<0?T:Hh2;for(let i=0;i<base.length;i++){const a=base[i],b=B[i];out[i]=t===0?a:isNaN(b)?(t>.5?NaN:a):isNaN(a)?(t<.5?NaN:b):a+(b-a)*t}return out}
+function drawStory(){
+  const ctx=base.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,W,Hh);
+  const P=stPrep(); if(!P){drawOver();return}
+  if(!SD||SD.length!==C.xy.length) SD=new Float32Array(C.xy.length);
+  stLerp(C.xy,P.TT,P.HT,stS,SD);
+  const s=sc(), ox=W/2+offX()+view.x, oy=Hh/2+offY()+view.y, zf=Math.min(1.6,Math.max(.8,Math.sqrt(view.k)));
+  const WID=[0,1.4,.85,.5,.3], ALP=[0,.8,.55,.38,.24];
+  for(let tier=4;tier>=1;tier--){ctx.beginPath();
+    for(let li=0;li<C.tier.length;li++){if(C.tier[li]!==tier)continue;let pen=false;
+      for(let i=C.lo[li];i<C.lo[li+1];i++){const x=SD[2*i];if(isNaN(x)){pen=false;continue}const X=ox+x*s,Y=oy-SD[2*i+1]*s;pen?ctx.lineTo(X,Y):ctx.moveTo(X,Y);pen=true}}
+    ctx.strokeStyle=`rgba(241,241,236,${ALP[tier]})`;ctx.lineWidth=WID[tier]*zf;ctx.stroke()}
+  ctx.font='11px "JetBrains Mono",monospace';ctx.textAlign='left';ctx.textBaseline='middle';
+  // rings: real-distance circles that bend with whichever warp is on
+  P.circ.forEach(c=>{const d=stLerp(c.b,c.t,c.h,stS,new Float32Array(c.b.length));ctx.strokeStyle=stS>0?COL.far:stS<0?COL.ink:COL.dim;ctx.globalAlpha=.75;ctx.lineWidth=1;ctx.setLineDash([4,4]);ctx.beginPath();let pen=false;
+    for(let i=0;i<d.length/2;i++){const x=d[2*i];if(isNaN(x)){pen=false;continue}const X=ox+x*s,Y=oy-d[2*i+1]*s;pen?ctx.lineTo(X,Y):ctx.moveTo(X,Y);pen=true}ctx.stroke();ctx.setLineDash([]);
+    const k=23;const x=d[2*k],y=d[2*k+1];if(!isNaN(x)){ctx.fillStyle='#000';ctx.fillRect(ox+x*s+3,oy-y*s-8,36,16);ctx.fillStyle=ctx.strokeStyle;ctx.fillText(c.R/1000+' km',ox+x*s+5,oy-y*s)}ctx.globalAlpha=1});
+  // cells
+  const cd=stLerp(P.cb,P.cT,P.cH,stS,P.cd), S=P.S;
+  S.cells.forEach((r,i)=>{const x=cd[2*i];if(isNaN(x))return;const soc=r[3]+r[4];if(soc<3)return;const X=ox+x*s,Y=oy-cd[2*i+1]*s,cold=r[5]>S.p0;
+    const k=Math.min(1,Math.abs(r[5]-S.p0)/Math.max(1e-4,(cold?P.q90:S.p0)-S.p0));const rad=(1.6+Math.min(7,Math.sqrt(r[2])/5))*zf;
+    ctx.globalAlpha=.25+.65*k;ctx.fillStyle=cold?COL.far:COL.near;ctx.beginPath();ctx.arc(X,Y,rad,0,7);ctx.fill()});
+  ctx.globalAlpha=1;
+  if(stSel!=null){const x=cd[2*stSel];if(!isNaN(x)){ctx.strokeStyle=COL.ink;ctx.lineWidth=1.4;ctx.strokeRect(ox+x*s-9,oy-cd[2*stSel+1]*s-9,18,18)}}
+  const [cx,cy]=[ox,oy];ctx.fillStyle=COL.ink;ctx.beginPath();ctx.arc(cx,cy,3.5,0,7);ctx.fill();
+  drawOver();
+}
+function stGo(to,ms=1100){if(stA)cancelAnimationFrame(stA);const s0=stS,t0=performance.now(),red=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return new Promise(res=>{const step=n=>{const p=red?1:Math.min(1,(n-t0)/ms),e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;stS=s0+(to-s0)*e;stSync();drawStory();if(p<1)stA=requestAnimationFrame(step);else{stA=null;res()}};stA=requestAnimationFrame(step)})}
+function stSync(){const r=$('stRange');if(r)r.value=Math.round(stS*100);
+  [['stT',-1],['stR',0],['stH',1]].forEach(([id,v])=>{const b=$(id);if(b)b.setAttribute('aria-pressed',Math.abs(stS-v)<.02)});
+  const m=$('stMode');if(m)m.innerHTML=stS<-.5?'<b>交通距离</b>：离市中心的远近换成开车分钟数。密的市中心被<b>压近</b>。':stS>.5?'<b style="color:var(--far)">人情距离</b>：说房东、邻居冷淡的比例越高，格子被<b>推得越远</b>。密的市中心反而<b>胀开</b>。':'<b>真实空间</b>：拖动滑杆，看同一座城在两种距离下怎么变形。'}
+async function stPlayIt(){if(stPlay)return;stPlay=1;$('stPlay').textContent='播放中…';await stGo(0,500);await stGo(-1,1500);await new Promise(r=>setTimeout(r,1300));await stGo(1,2200);stPlay=0;$('stPlay').textContent='▶ 播放主线'}
+function stScissor(){
+  const order=['nyc','berlin','toronto','la','seattle','edinburgh','shanghai'], Wd=172,Hd=92,y=v=>Hd-14-(Math.log2(v)+1.2)/(1.2+2)*(Hd-28);
+  $('stSc').innerHTML=order.filter(c=>ST[c]).map(c=>{const sc=ST[c].sc;if(sc.length<3)return'';const car0=sc[0][2],sh0=sc[0][4];
+    const L1=sc.map((r,i)=>[16+i*56,y(Math.max(.44,r[2]/car0))]),L2=sc.map((r,i)=>[16+i*56,y(Math.max(.44,Math.min(4.5,r[4]/sh0)))]);
+    const pl=(L,col)=>`<polyline points="${L.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="2"/>`+L.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.6" fill="${col}"/>`).join('');
+    const up=sc[2][4]/sh0,dn=sc[2][2]/car0, rev=up<1.05;
+    return `<button class="scm" data-c="${c}" aria-pressed="${c===cur}"><div class="sct">${STN[c]}${c==='shanghai'?' · 微博':''}<span style="color:${rev?'var(--dim)':'var(--far)'}">${rev?(up<.95?'方向相反':'几乎持平'):'冷淡 ×'+up.toFixed(1)}</span></div>
+      <svg viewBox="0 0 ${Wd} ${Hd}" width="100%"><line x1="8" x2="${Wd-8}" y1="${y(1)}" y2="${y(1)}" stroke="#3a3a37" stroke-dasharray="2 3"/>${pl(L1,COL.ink)}${pl(L2,COL.far)}
+      <text x="${L1[2][0]+4}" y="${L1[2][1]+3}" fill="${COL.ink}" font-size="9">${Math.round(sc[2][2])}′</text><text x="2" y="${L1[0][1]-6}" fill="${COL.ink}" font-size="9">${Math.round(car0)}′</text>
+      <text x="${L2[2][0]+4}" y="${L2[2][1]+3}" fill="${COL.far}" font-size="9">${(sc[2][4]*100).toFixed(c==='shanghai'?0:1)}%</text><text x="2" y="${L2[0][1]+12}" fill="${COL.far}" font-size="9">${(sh0*100).toFixed(c==='shanghai'?0:1)}%</text>
+      <text x="16" y="${Hd-2}" fill="#8d8d87" font-size="8.5">少</text><text x="${16+56}" y="${Hd-2}" fill="#8d8d87" font-size="8.5" text-anchor="middle">中</text><text x="${16+112}" y="${Hd-2}" fill="#8d8d87" font-size="8.5" text-anchor="middle">店铺多</text></svg></button>`}).join('');
+  $('stSc').querySelectorAll('.scm').forEach(b=>b.onclick=()=>select(b.dataset.c));
+}
+function stInfo(){
+  const S=ST[cur], el=$('stInfo'); if(!S){el.innerHTML='<p class="stp">这座城没有这部分数据。</p>';return}
+  if(stSel==null){const sc=S.sc;el.innerHTML=`<p class="stp"><b>${STN[cur]}</b>：店铺最少的三分之一格子开车到市中心中位 <b>${Math.round(sc[0][2])} 分钟</b>，冷淡占比 <b style="color:var(--far)">${(sc[0][4]*100).toFixed(1)}%</b>；店铺最多的三分之一是 <b>${Math.round(sc[2][2])} 分钟</b>、<b style="color:var(--far)">${(sc[2][4]*100).toFixed(1)}%</b>。点地图上的圆点看这个格子的原话。</p>`;return}
+  const r=S.cells[stSel], k=r[0]+','+r[1], Q=S.quotes[k]||[], Wq=S.quotes['w'+k]||[], soc=r[3]+r[4], raw=soc?r[3]/soc:0;
+  el.innerHTML=`<div class="sth">${esc(r[10]||'这个 1 km 格子')}</div>
+   <dl class="stk2"><dt>开车到市中心</dt><dd>${fmtMin(r[7])}</dd><dt>公交到市中心</dt><dd style="color:var(--transit)">${fmtMin(r[8])}</dd>
+   <dt>冷淡占比</dt><dd style="color:${r[5]>S.p0?'var(--far)':'var(--near)'}">${(raw*100).toFixed(1)}%<small> · 说冷淡 ${r[3]} / 说人情 ${soc}（全城 ${(S.p0*100).toFixed(1)}%）</small></dd><dt>评论数</dt><dd>${r[2].toLocaleString()}</dd></dl>
+   ${Q.map(q=>`<p class="stq cold">${esc(q).replace(/【(.+?)】/g,'<mark>$1</mark>')}</p>`).join('')}${Wq.map(q=>`<p class="stq warm">${esc(q).replace(/【(.+?)】/g,'<mark>$1</mark>')}</p>`).join('')}
+   ${!Q.length&&!Wq.length?'<p class="stp">这个格子没有说冷淡的原话。</p>':''}`;
+}
+function stPick(px,py){const P=stPrep();if(!P)return;const s=sc(),ox=W/2+offX()+view.x,oy=Hh/2+offY()+view.y;let best=-1,bd=16;
+  P.S.cells.forEach((r,i)=>{if(r[3]+r[4]<3)return;const x=P.cd[2*i];if(isNaN(x))return;const d=Math.hypot(ox+x*s-px,oy-P.cd[2*i+1]*s-py);if(d<bd){bd=d;best=i}});
+  stSel=best<0?null:best;stInfo();drawStory()}
+async function stEnter(){await stLoad();stSel=null;view={k:1,x:0,y:0};$('stSrc').textContent=ST[cur]?ST[cur].src:'';stSync();stScissor();stInfo();size();drawStory()}
+$('stT').onclick=()=>stGo(-1);$('stR').onclick=()=>stGo(0);$('stH').onclick=()=>stGo(1);$('stPlay').onclick=stPlayIt;
+$('stRange').oninput=e=>{if(stA){cancelAnimationFrame(stA);stA=null}stS=e.target.value/100;stSync();drawStory()};
 // ---- all geotagged posts layer ----
 const GCOL={'Google 评论':'#ffd43b','Yelp 评论':'#ff922b','微博 2025':'#e599f7','微博 2020-08':'#9775fa','Instagram':'#f783ac','Flickr（YFCC）':'#a9e34b','Reddit（地名）':'#f1f1ec','Airbnb 评论':'#20c997'}; // source colours avoid red/blue, which mean AI 远/近
 const GDIM=['时间','社交','两者','其他'];
