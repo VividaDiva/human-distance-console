@@ -71,6 +71,7 @@ button:focus-visible{outline:1px solid var(--car);outline-offset:2px}
 .sth2{font-size:11px;color:var(--dim);margin:6px 0 4px}
 .scgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:4px}
 .scm{display:block;text-align:left;padding:4px 5px;font-family:var(--zh)}.scm[aria-pressed=true]{border-color:var(--ink);background:#141413;color:var(--ink)}.scm[aria-pressed=false]{opacity:.8}
+.scl{display:block;font-size:10px;color:var(--dim);margin-top:1px}.scl small{font-size:9.5px}
 .sct{display:flex;justify-content:space-between;font-size:11px;margin-bottom:2px}
 .sth{font-size:14px;margin:12px 0 4px;border-top:1px solid var(--faint);padding-top:10px}
 .stk2{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12px;margin:0 0 8px}.stk2 dt{color:var(--dim)}.stk2 dd{margin:0}.stk2 small{color:var(--dim)}
@@ -222,11 +223,11 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
       <div class="stctl2"><button id="stR" aria-pressed="true">真实空间</button><button id="stPlay">▶ 播放主线</button></div>
       <p class="stp" id="stMode"></p>
       <p class="stleg"><span style="color:var(--far)">●</span> 冷淡占比高于全城 <span style="color:var(--near)">●</span> 低于全城 · 颜色越实差得越多，点越大评论越多 · 虚线圈 = 离市中心 3 / 6 / 9 km，跟着变形</p>
-      <div class="sth2">剪刀差：店铺越多的格子 <span style="color:var(--ink)">— 开车到市中心分钟</span> <span style="color:var(--far)">— 冷淡占比</span></div>
+      <div class="sth2">剪刀差：店铺越多的格子 <span style="color:var(--ink)">— 开车到市中心分钟</span> <span style="color:var(--far)">— 冷淡占比（游客·Airbnb）</span> <span style="color:var(--far)">┄ 本地居民</span></div>
       <div class="scgrid" id="stSc"></div>
       <div id="stInfo"></div>
     </div>
-    <div class="cap"><b>冷淡占比 = 说到人情的评论里，说冷淡/不受欢迎的比例</b><span>来源：<span id="stSrc"></span>。“冷淡”指 felt unwelcome / rude host / not welcoming 这类说法，“人情”还包括 felt like family / warm welcome；上海用微博里的远/近关键词。每个 1 km 格子向全城平均收缩，评论少的格子不会被推太远。剪刀图按城内店铺数（POI）把 ≥100 条评论、≥500 人的格子三等分，线是相对“店铺少”那一档的倍数。规则判，待审。</span></div>
+    <div class="cap"><b>冷淡占比 = 说到人情的评论里，说冷淡/不受欢迎的比例</b><span>来源：<span id="stSrc"></span>。“冷淡”指 felt unwelcome / rude host / not welcoming 这类说法，“人情”还包括 felt like family / warm welcome；上海用微博里的远/近关键词。本地虚线：纽约/柏林/西雅图/爱丁堡用 Reddit 帖子（按提到的街区定位），多伦多用 Yelp 店评，冷淡占比 = 说“远”的关键词占说远或近的比例，格子 ≥20 条，每城只有 14–60 个格子，比 Airbnb 粗很多；洛杉矶没有够用的本地数据。每个 1 km 格子向全城平均收缩，评论少的格子不会被推太远。剪刀图按城内店铺数（POI）把 ≥100 条评论、≥500 人的格子三等分，线是相对“店铺少”那一档的倍数。规则判，待审。</span></div>
   </div>
   <div class="f hint">点击任意一点，地图实时扭曲<small>以你点的位置为起点，离它的远近换成要花的分钟</small></div>
 
@@ -861,12 +862,16 @@ function stScissor(){
   $('stSc').innerHTML=order.filter(c=>ST[c]).map(c=>{const sc=ST[c].sc;if(sc.length<3)return'';const car0=sc[0][2],sh0=sc[0][4];
     const L1=sc.map((r,i)=>[16+i*56,y(Math.max(.44,r[2]/car0))]),L2=sc.map((r,i)=>[16+i*56,y(Math.max(.44,Math.min(4.5,r[4]/sh0)))]);
     const pl=(L,col)=>`<polyline points="${L.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="2"/>`+L.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.6" fill="${col}"/>`).join('');
-    const up=sc[2][4]/sh0,dn=sc[2][2]/car0, rev=up<1.05;
-    return `<button class="scm" data-c="${c}" aria-pressed="${c===cur}"><div class="sct">${STN[c]}${c==='shanghai'?' · 微博':''}<span style="color:${rev?'var(--dim)':'var(--far)'}">${rev?(up<.95?'方向相反':'几乎持平'):'冷淡 ×'+up.toFixed(1)}</span></div>
-      <svg viewBox="0 0 ${Wd} ${Hd}" width="100%"><line x1="8" x2="${Wd-8}" y1="${y(1)}" y2="${y(1)}" stroke="#3a3a37" stroke-dasharray="2 3"/>${pl(L1,COL.ink)}${pl(L2,COL.far)}
+    const up=sc[2][4]/sh0,dn=sc[2][2]/car0, rev=up<1.05, lo=c!=='shanghai'&&ST._loc&&ST._loc[c];
+    let L3='',lab3=c==='shanghai'?'':'<span class="scl">本地 无数据</span>';
+    if(lo){const ls=lo.sc,l0=ls[0][4],P3=ls.map((r,i)=>[16+i*56,y(Math.max(.44,Math.min(4.5,r[4]/l0)))]),u3=ls[2][4]/l0;
+      L3=`<polyline points="${P3.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${COL.far}" stroke-width="1.6" stroke-dasharray="4 3" opacity=".8"/>`+P3.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.2" fill="#000" stroke="${COL.far}"/>`).join('');
+      lab3=`<span class="scl">本地·${lo.src} ${u3<.95?'方向相反':u3<1.05?'持平':'×'+u3.toFixed(1)} <small>${(l0*100).toFixed(0)}→${(ls[2][4]*100).toFixed(0)}%</small></span>`}
+    return `<button class="scm" data-c="${c}" aria-pressed="${c===cur}"><div class="sct">${STN[c]}${c==='shanghai'?' · 微博':''}<span style="color:${rev?'var(--dim)':'var(--far)'}">${c==='shanghai'?'本地 ':'游客 '}${rev?(up<.95?'方向相反':'几乎持平'):'×'+up.toFixed(1)}</span></div>
+      <svg viewBox="0 0 ${Wd} ${Hd}" width="100%"><line x1="8" x2="${Wd-8}" y1="${y(1)}" y2="${y(1)}" stroke="#3a3a37" stroke-dasharray="2 3"/>${pl(L1,COL.ink)}${L3}${pl(L2,COL.far)}
       <text x="${L1[2][0]+4}" y="${L1[2][1]+3}" fill="${COL.ink}" font-size="9">${Math.round(sc[2][2])}′</text><text x="2" y="${L1[0][1]-6}" fill="${COL.ink}" font-size="9">${Math.round(car0)}′</text>
       <text x="${L2[2][0]+4}" y="${L2[2][1]+3}" fill="${COL.far}" font-size="9">${(sc[2][4]*100).toFixed(c==='shanghai'?0:1)}%</text><text x="2" y="${L2[0][1]+12}" fill="${COL.far}" font-size="9">${(sh0*100).toFixed(c==='shanghai'?0:1)}%</text>
-      <text x="16" y="${Hd-2}" fill="#8d8d87" font-size="8.5">少</text><text x="${16+56}" y="${Hd-2}" fill="#8d8d87" font-size="8.5" text-anchor="middle">中</text><text x="${16+112}" y="${Hd-2}" fill="#8d8d87" font-size="8.5" text-anchor="middle">店铺多</text></svg></button>`}).join('');
+      <text x="16" y="${Hd-2}" fill="#8d8d87" font-size="8.5">少</text><text x="${16+56}" y="${Hd-2}" fill="#8d8d87" font-size="8.5" text-anchor="middle">中</text><text x="${16+112}" y="${Hd-2}" fill="#8d8d87" font-size="8.5" text-anchor="middle">店铺多</text></svg>${lab3}</button>`}).join('');
   $('stSc').querySelectorAll('.scm').forEach(b=>b.onclick=()=>select(b.dataset.c));
 }
 function stInfo(){
