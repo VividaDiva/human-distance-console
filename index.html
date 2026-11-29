@@ -195,7 +195,7 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
     <div class="gsrc"><button id="gWarp" aria-pressed="false" title="按开车时间把地图和所有帖子点一起扭曲（起点 = 时间地图上的起点，默认市中心）">按时间扭曲（开车）</button></div>
     <div class="gsum" id="gSum">载入中…</div>
     <div class="glist" id="gList"></div>
-    <div class="cap"><b>点地图上任意位置，看附近的帖子（放大后半径更小）</b><span>Reddit 画成空心圈，圈越大说到这里的帖子越多。坐标精度不同：微博/Instagram = 发帖打卡点；Flickr = 拍照的 GPS 位置（2004–2014 年，照片标题和描述）；Google/Yelp = 店铺位置；Airbnb = 房源位置（官方随机偏移 ≤150 m，住客评论，只保留讲通勤、距离、邻居、独处的，去掉了“热情好客”这类通用夸奖）；Reddit = 帖子里提到的街区或车站中心，只说明“说到这里”，不代表人在这里。关键词命中即收录，AI 判断远近的只有少数（红远蓝近）。</span></div>
+    <div class="cap"><b>点地图上任意位置，看附近的帖子（放大后半径更小）</b><span>Reddit 画成空心圈，圈越大说到这里的帖子越多。坐标精度不同：微博/Instagram = 发帖打卡点；Flickr = 拍照的 GPS 位置（2004–2014 年，照片标题和描述）；Google/Yelp = 店铺位置；Airbnb = 房源位置（官方随机偏移 ≤150 m，住客评论，只保留讲通勤、距离、邻居、独处的，去掉了“热情好客”这类通用夸奖）；Reddit = 帖子里提到的街区或车站中心，只说明“说到这里”，不代表人在这里。实心点颜色只代表来源；外面套红圈 = AI 判断在说“远”，蓝圈 = 说“近”，没圈 = 只命中关键词、没判断。</span></div>
   </div>
   <div class="f hint">点击任意一点，地图实时扭曲<small>以你点的位置为起点，离它的远近换成要花的分钟</small></div>
 
@@ -766,7 +766,7 @@ function showPage(pg){page=pg;$('pageMap').hidden=pg==='city';$('pageCity').hidd
   if(!C)return; if(pg==='city') drawCity(); else {size();if(pg==='posts'){gLoad(cur)}gWarpBtn();drawBase();if(pg==='map')drawHist()}}
 $('pgMap').onclick=()=>showPage('map'); $('pgPosts').onclick=()=>showPage('posts'); $('pgCity').onclick=()=>showPage('city');
 // ---- all geotagged posts layer ----
-const GCOL={'Google 评论':'#ffd43b','Yelp 评论':'#ff922b','微博 2025':'#4dabf7','微博 2020-08':'#b197fc','Instagram':'#f783ac','Flickr（YFCC）':'#69db7c','Reddit（地名）':'#f1f1ec','Airbnb 评论':'#ff6b6b'};
+const GCOL={'Google 评论':'#ffd43b','Yelp 评论':'#ff922b','微博 2025':'#e599f7','微博 2020-08':'#9775fa','Instagram':'#f783ac','Flickr（YFCC）':'#a9e34b','Reddit（地名）':'#f1f1ec','Airbnb 评论':'#20c997'}; // source colours avoid red/blue, which mean AI 远/近
 const GDIM=['时间','社交','两者','其他'];
 const geoC={}, gchunk={}; let gOn=null, gDimOn=[1,1,1,1], gSel=null;
 async function gLoad(id){
