@@ -31,8 +31,10 @@ button:active{opacity:.7}
 .seg{display:flex;background:#1b1b1a;border-radius:11px;padding:3px;gap:3px}
 .seg button{flex:1;border:none;background:none;padding:9px 4px;border-radius:9px;font-size:14px;color:var(--dim)}
 .seg button.on{background:#333331;color:var(--ink)}
-#camWrap{position:relative;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:3/4;max-height:44vh;margin:10px auto 0}
-#camWrap video,#camWrap canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#camWrap{position:relative;overflow:hidden;background:#000;aspect-ratio:3/4;width:100%;margin:10px auto 0}
+#camWrap video,#camWrap canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.vrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--faint)}
+.vrow b{font-weight:500;font-size:14px}.vrow button{padding:8px 10px;font-size:13px}
 #camMsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--dim);font-size:13px}
 .zones{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .zones button{padding:16px 8px;text-align:left;line-height:1.25}
@@ -86,7 +88,11 @@ select{font:inherit;color:var(--ink);background:#1b1b1a;border:1px solid var(--f
   </div>
 
   <div id="camPane">
-    <div id="camWrap"><video id="vid" playsinline muted></video><canvas id="ov"></canvas><div id="camMsg">开始记录后打开后置摄像头，<br>在手机上识别画面中的人并估算距离。<br>画面不上传，只存距离数字。</div></div>
+    <div id="camWrap"><video id="vid" playsinline muted></video><canvas id="ov"></canvas><div id="camMsg">开始记录后打开后置摄像头，<br>在手机上识别画面中的人并估算距离。<br>画面会录成视频存在手机里。</div></div>
+    <div class="row" style="justify-content:space-between;margin-top:6px">
+      <div class="seg" id="lensSeg" style="width:140px"><button data-l="ultra">0.5×</button><button data-l="wide" class="on">1×</button></div>
+      <div style="text-align:right"><div class="sub" id="vidState" style="color:var(--far)"></div><div class="sub" id="camRes"></div></div>
+    </div>
   </div>
   <div id="tapPane" style="display:none">
     <div class="zones">
@@ -100,6 +106,11 @@ select{font:inherit;color:var(--ink);background:#1b1b1a;border:1px solid var(--f
   </div>
 
   <div style="margin-top:12px"><button id="startBtn" class="primary">开始记录</button></div>
+  <div class="card" style="margin-top:12px">
+    <div class="row" style="justify-content:space-between"><span class="sub">录下的视频（完整原画面，不带识别框）</span><label class="row sub">录像 <input type="checkbox" id="vidOn" checked></label></div>
+    <div id="vidList"></div>
+    <p class="note" style="margin-top:6px">视频边录边存进手机（每 4 秒一段，中途关掉也不丢）。停下后点“准备保存”→“存到相册”→ 选“存储视频”。打开了 iCloud 照片的话，会自动上传到 iCloud。</p>
+  </div>
   <p class="note" style="margin-top:10px">出门前：在 设置 › 显示与亮度 › 自动锁定 选“永不”（部分 iOS 版本里主屏幕 app 不能自己保持常亮）。iPhone 锁屏或切到别的 app 时摄像头会停，回来后自动接上；如果被系统关掉，重新点“开始记录”即可，之前的数据都还在。</p>
 </section>
 
@@ -156,7 +167,7 @@ select{font:inherit;color:var(--ink);background:#1b1b1a;border:1px solid var(--f
     <p class="note"><b>摄像头模式</b>：在手机上跑一个识人模型（COCO-SSD），找到画面里的人，用人框的高度换算距离：距离 ≈ 身高 1.65 米 × 焦距 ÷ 人框高度。人被截掉一半时改用肩宽。<br>
     <b>误差</b>：全身入镜时大约 ±20–30%；太近（&lt;0.5 米）时人只露一部分，会偏远；镜头外的人（身后、侧面）测不到。所以它测的是“你面前的人离你多远”。<br>
     <b>手动模式</b>：按 Hall 的四个人际距离分区自己判断，最稳，适合跟摄像头对照。<br>
-    <b>隐私</b>：画面不保存、不上传，只存时间、距离、人数和位置，全部留在这台手机里。换手机或清 Safari 数据会丢，记得导出。</p>
+    <b>视频</b>：录的是摄像头原始画面（识别框不会录进去），先存在这个 app 里，存到相册后可以在 app 里删掉腾空间。1× 约每小时 2–4 GB。<br><b>隐私</b>：视频里会有路人的脸，作品集里公开用时记得打码。距离数据和视频都只留在这台手机里，换手机或清 Safari 数据会丢，记得导出。<br><b>0.5× 广角</b>：拍得更全，但边缘畸变大，距离估算比 1× 粗。</p>
   </div>
   <button id="wipe" style="width:100%;color:var(--far)">删除这台手机上的全部记录</button>
 </section>

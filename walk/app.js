@@ -9,7 +9,8 @@ const $$ = s => [...document.querySelectorAll(s)];
 // ---------- config ----------
 const PERSON_H = 1.65;      // m, average standing height
 const PERSON_W = 0.48;      // m, frontal bbox width
-const FOV_LONG = 70;        // deg, iPhone 1x camera along the long side
+const LENS_FOV = {wide:70, ultra:108}; // deg along the long side: 1x (26 mm eq.) and 0.5x (13 mm eq.)
+let FOV_LONG = 70;
 const ZONES = [             // Edward T. Hall proxemic zones
   {k:'亲密', max:0.45}, {k:'个人', max:1.2}, {k:'社交', max:3.6}, {k:'公共', max:Infinity}
 ];
@@ -24,16 +25,20 @@ const LS = {
 let calK = LS.get('calK', 1);
 let mode = LS.get('mode', 'cam');
 let gpsOn = LS.get('gps', true);
+let lens = LS.get('lens', 'wide');
+let recVideo = LS.get('recVideo', true);
 
 // ---------- IndexedDB ----------
 let dbp = null;
 function db(){
   if (dbp) return dbp;
   dbp = new Promise((res, rej) => {
-    const r = indexedDB.open('human-distance-walk', 1);
+    const r = indexedDB.open('human-distance-walk', 2);
     r.onupgradeneeded = () => {
-      const s = r.result.createObjectStore('samples', {autoIncrement:true});
-      s.createIndex('day', 'day');
+      const d = r.result;
+      if (!d.objectStoreNames.contains('samples')) d.createObjectStore('samples', {autoIncrement:true}).createIndex('day', 'day');
+      if (!d.objectStoreNames.contains('videos')) d.createObjectStore('videos', {keyPath:'id'});
+      if (!d.objectStoreNames.contains('chunks')) d.createObjectStore('chunks', {autoIncrement:true}).createIndex('vid', 'vid');
     };
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
@@ -77,7 +82,8 @@ async function getAll(){
 }
 async function wipeAll(){
   const d = await db();
-  await new Promise(res => { const tx = d.transaction('samples','readwrite'); tx.objectStore('samples').clear(); tx.oncomplete = res; });
+  await new Promise(res => { const tx = d.transaction(['samples','videos','chunks'],'readwrite'); ['samples','videos','chunks'].forEach(n => tx.objectStore(n).clear()); tx.oncomplete = res; });
+  renderVideos();
 }
 const dayKey = t => { const d = new Date(t); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
 
@@ -99,6 +105,13 @@ function setMode(m){
   live.d = null; live.n = 0; showLive();
 }
 $$('#modeSeg button').forEach(b => b.onclick = () => setMode(b.dataset.m));
+function setLens(l){
+  lens = l; LS.set('lens', l);
+  $$('#lensSeg button').forEach(b => b.classList.toggle('on', b.dataset.l === l));
+  if (stream){ stopCam(); startCam(); }
+}
+$$('#lensSeg button').forEach(b => b.onclick = () => setLens(b.dataset.l));
+$$('#lensSeg button').forEach(b => b.classList.toggle('on', b.dataset.l === lens));
 
 let tapZone = undefined; // undefined = not chosen yet, null = nobody
 $$('.zones button').forEach(b => b.onclick = () => {
@@ -127,26 +140,143 @@ function loadModel(){
   return modelP;
 }
 
+async function lensDeviceId(){
+  // iPhone lists its back lenses by name; pick the one matching the chosen lens
+  try {
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+    const ultra = devs.find(d => /ultra|超广角/i.test(d.label));
+    const wide = devs.find(d => /^(back camera|后置相机|後置相機)$/i.test(d.label.trim()));
+    $('#lensSeg').style.display = ultra ? '' : 'none';
+    if (lens === 'ultra' && ultra) return ultra.deviceId;
+    if (wide) return wide.deviceId;
+  } catch(e){}
+  return null;
+}
 async function startCam(){
   if (stream) return;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}, width:{ideal:640}, height:{ideal:480}}, audio:false});
+    // full 4:3 sensor frame (16:9 would crop the top and bottom)
+    const base = {width:{ideal:1920}, height:{ideal:1440}, aspectRatio:{ideal:4/3}, frameRate:{ideal:30}};
+    stream = await navigator.mediaDevices.getUserMedia({video:{...base, facingMode:{ideal:'environment'}}, audio:false});
+    const id = await lensDeviceId();
+    if (id && stream.getVideoTracks()[0].getSettings().deviceId !== id){
+      stream.getTracks().forEach(t => t.stop());
+      stream = await navigator.mediaDevices.getUserMedia({video:{...base, deviceId:{exact:id}}, audio:false});
+    }
+    FOV_LONG = LENS_FOV[lens === 'ultra' && $('#lensSeg').style.display !== 'none' ? 'ultra' : 'wide'];
   } catch(e){
     $('#camMsg').innerHTML = '没拿到摄像头（' + (e && e.name || '') + '）。<br>在 设置 › Safari › 摄像头 里允许，或改用“手动点选”。';
     return;
   }
   vid.srcObject = stream;
   await vid.play().catch(()=>{});
+  const st = stream.getVideoTracks()[0].getSettings();
+  const fit = () => { if (vid.videoWidth) $('#camWrap').style.aspectRatio = vid.videoWidth + '/' + vid.videoHeight; $('#camRes').textContent = vid.videoWidth + '×' + vid.videoHeight + (st.frameRate ? ' · ' + Math.round(st.frameRate) + 'fps' : ''); };
+  fit(); vid.onresize = fit; vid.onloadedmetadata = fit;
+  if (recording && recVideo) startRecorder();
   try { await loadModel(); } catch(e){ return; }
   $('#camMsg').textContent = '';
   detLoop();
 }
 function stopCam(){
   clearTimeout(detTimer); detTimer = null;
+  stopRecorder();
   if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; }
   vid.srcObject = null;
   octx.clearRect(0,0,ov.width,ov.height);
-  if (!recording) $('#camMsg').innerHTML = '开始记录后打开后置摄像头，<br>在手机上识别画面中的人并估算距离。<br>画面不上传，只存距离数字。';
+  if (!recording) $('#camMsg').innerHTML = '开始记录后打开后置摄像头，<br>在手机上识别画面中的人并估算距离。<br>画面会录成视频存在手机里。';
+}
+
+// ---------- video recording (raw camera frames, no boxes) ----------
+let recorder = null, curVid = null, chunkN = 0;
+function pickMime(){
+  for (const m of ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'])
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
+  return '';
+}
+async function putRow(store, row){
+  const d = await db();
+  return new Promise((res, rej) => { const tx = d.transaction(store, 'readwrite'); tx.objectStore(store).put(row); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+}
+function startRecorder(){
+  if (recorder || !stream || !window.MediaRecorder) return;
+  const mime = pickMime();
+  const px = (vid.videoWidth || 1440) * (vid.videoHeight || 1080);
+  try { recorder = new MediaRecorder(stream, {mimeType:mime || undefined, videoBitsPerSecond: px > 1.5e6 ? 8e6 : 5e6}); }
+  catch(e){ try { recorder = new MediaRecorder(stream); } catch(e2){ recorder = null; return; } }
+  const v = curVid = {id:'v' + Date.now(), start:Date.now(), end:Date.now(), day:dayKey(Date.now()), mime:recorder.mimeType || mime || 'video/mp4', bytes:0, w:vid.videoWidth, h:vid.videoHeight, lens:FOV_LONG === LENS_FOV.ultra ? '0.5x' : '1x', parts:0};
+  chunkN = 0;
+  putRow('videos', v);
+  recorder.ondataavailable = async e => {
+    if (!e.data || !e.data.size) return;
+    v.bytes += e.data.size; v.end = Date.now(); v.parts = ++chunkN;
+    try { await putRow('chunks', {vid:v.id, i:chunkN, blob:e.data}); await putRow('videos', v); }
+    catch(err){ $('#vidState').textContent = '⚠ 手机空间不够，视频停止保存'; }
+    if (curVid === v) $('#vidState').textContent = '● 录像中 · ' + fmtBytes(v.bytes);
+  };
+  recorder.onstop = () => { renderVideos(); };
+  recorder.start(4000); // a chunk every 4 s goes to storage, so a crash loses at most ~4 s
+  $('#vidState').textContent = '● 录像中';
+}
+function stopRecorder(){
+  if (!recorder) return;
+  try { if (recorder.state !== 'inactive') recorder.stop(); } catch(e){}
+  recorder = null; curVid = null;
+  $('#vidState').textContent = '';
+}
+const fmtBytes = b => b > 1e9 ? (b/1e9).toFixed(2) + ' GB' : b > 1e6 ? (b/1e6).toFixed(0) + ' MB' : Math.max(1, Math.round(b/1e3)) + ' KB';
+
+async function listVideos(){
+  const d = await db();
+  return new Promise(res => { const q = d.transaction('videos').objectStore('videos').getAll(); q.onsuccess = () => res(q.result.sort((a,b) => b.start - a.start)); q.onerror = () => res([]); });
+}
+async function videoBlob(v){
+  const d = await db();
+  const parts = await new Promise(res => { const q = d.transaction('chunks').objectStore('chunks').index('vid').getAll(v.id); q.onsuccess = () => res(q.result.sort((a,b) => a.i - b.i)); });
+  return new Blob(parts.map(p => p.blob), {type:v.mime.split(';')[0]});
+}
+async function deleteVideo(id){
+  const d = await db();
+  const keys = await new Promise(res => { const q = d.transaction('chunks').objectStore('chunks').index('vid').getAllKeys(id); q.onsuccess = () => res(q.result); });
+  await new Promise(res => { const tx = d.transaction(['chunks','videos'], 'readwrite'); keys.forEach(k => tx.objectStore('chunks').delete(k)); tx.objectStore('videos').delete(id); tx.oncomplete = res; });
+}
+const ready = {}; // id -> File, prepared so the share sheet opens straight from a tap
+async function renderVideos(){
+  const box = $('#vidList'); if (!box) return;
+  const vs = (await listVideos()).filter(v => v.bytes > 0).slice(0, 12);
+  box.innerHTML = '';
+  if (!vs.length){ box.innerHTML = '<div class="note">还没有录像。开始记录时会自动录。</div>'; return; }
+  vs.forEach(v => {
+    const row = document.createElement('div'); row.className = 'vrow';
+    const info = document.createElement('div');
+    info.innerHTML = '<b></b><div class="note"></div>';
+    info.querySelector('b').textContent = v.day.slice(5) + ' ' + hhmm(v.start) + '–' + hhmm(v.end);
+    info.querySelector('.note').textContent = fmtDur(Math.max(1, Math.round((v.end - v.start)/1000))) + ' · ' + fmtBytes(v.bytes) + ' · ' + (v.w && v.h ? v.w + '×' + v.h : '') + ' · ' + v.lens + (v.saved ? ' · ✓ 已存' : '');
+    const btns = document.createElement('div'); btns.className = 'row';
+    const save = document.createElement('button'); save.textContent = ready[v.id] ? '存到相册' : '准备保存';
+    const del = document.createElement('button'); del.textContent = '删'; del.style.color = 'var(--far)';
+    save.onclick = async () => {
+      if (!ready[v.id]){
+        save.textContent = '准备中…';
+        const b = await videoBlob(v);
+        const ext = v.mime.includes('mp4') ? 'mp4' : 'webm';
+        ready[v.id] = new File([b], 'human_distance_' + v.day + '_' + hhmm(v.start).replace(':','') + '.' + ext, {type:b.type});
+        save.textContent = '存到相册'; return;
+      }
+      const f = ready[v.id];
+      try {
+        if (navigator.canShare && navigator.canShare({files:[f]})){ await navigator.share({files:[f]}); }
+        else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); }
+        v.saved = true; putRow('videos', v); renderVideos();
+      } catch(e){ if (e.name !== 'AbortError') save.textContent = '再点一次'; }
+    };
+    del.onclick = async () => {
+      if (del.dataset.arm !== '1'){ del.dataset.arm = '1'; del.textContent = '确认删'; setTimeout(() => { del.dataset.arm = ''; del.textContent = '删'; }, 3000); return; }
+      await deleteVideo(v.id); delete ready[v.id]; renderVideos();
+    };
+    btns.append(save, del);
+    row.append(info, btns); box.appendChild(row);
+  });
 }
 
 function estimate(b, vw, vh){
@@ -212,6 +342,8 @@ function startGps(){
 }
 function stopGps(){ if (gpsWatch != null){ navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; } }
 $('#gpsOn').checked = gpsOn;
+$('#vidOn').checked = recVideo;
+$('#vidOn').onchange = e => { recVideo = e.target.checked; LS.set('recVideo', recVideo); if (recording){ recVideo ? startRecorder() : stopRecorder(); } };
 $('#gpsOn').onchange = e => { gpsOn = e.target.checked; LS.set('gps', gpsOn); if (recording){ gpsOn ? startGps() : stopGps(); } };
 
 // ---------- wake lock ----------
@@ -239,6 +371,7 @@ async function stopRec(){
   if (wake){ wake.release().catch(()=>{}); wake = null; }
   $('#startBtn').textContent = '开始记录'; $('#startBtn').classList.remove('stop');
   updPill();
+  setTimeout(renderVideos, 800);
 }
 $('#startBtn').onclick = () => recording ? stopRec() : startRec();
 
@@ -441,12 +574,13 @@ $('#expCsv').onclick = async () => {
 $('#expJson').onclick = async () => {
   await flush();
   const rows = await getAll();
-  share('human_distance_walk.json', JSON.stringify({app:'human-distance-walk', v:1, calK, person_h:PERSON_H, fov_long:FOV_LONG, samples:rows}), 'application/json');
+  share('human_distance_walk.json', JSON.stringify({app:'human-distance-walk', v:1, calK, person_h:PERSON_H, fov_long:FOV_LONG, samples:rows, videos:(await listVideos()).map(v => ({file_start_iso:new Date(v.start).toISOString(), end_iso:new Date(v.end).toISOString(), w:v.w, h:v.h, lens:v.lens, bytes:v.bytes}))}), 'application/json');
 };
 
 // ---------- boot ----------
 setMode(mode);
-db().catch(() => {});
+db().then(renderVideos).catch(() => {});
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 // download + cache the model as soon as the app opens, so it is ready (and cached) before going out
 window.addEventListener('load', () => {
   loadModel().then(() => { if (!recording) $('#camMsg').innerHTML = '✓ 识人模型已就绪（已存到手机，离线也能用）<br>点“开始记录”打开摄像头。'; }).catch(() => {});
