@@ -23,6 +23,11 @@ const LS = {
 let calK = LS.get('calK', 1);
 let gpsOn = LS.get('gps', true);
 let recVideo = LS.get('recVideo', true);
+let voiceOn = LS.get('voiceOn', true);
+// Felt distance (hypothesis for the dashboard, not a measurement): when a voice is heard, the
+// interaction counts as at least personal-zone close (≤ 1.2 m). Stored per sample as f.
+const FELT_CAP = 1.2;
+const feltOf = (d, voice) => !voice ? d : (d == null ? FELT_CAP : Math.min(d, FELT_CAP));
 
 // ---------- IndexedDB ----------
 let dbp = null;
@@ -285,11 +290,16 @@ async function detLoop(){
     let preds = [];
     try { preds = (await model.detect(vid, 15, 0.45)).filter(p => p.class === 'person'); } catch(e){}
     octx.clearRect(0,0,vw,vh);
-    let best = null, bestRaw = null;
+    let best = null, bestRaw = null, bestB = null;
+    const hfov = 2 * Math.atan(Math.tan(FOV_LONG * Math.PI / 360) * vw / Math.max(vw, vh)) * 180 / Math.PI;
+    const hdg = HDSense.S.heading;
+    const ppl = [];
     preds.forEach(p => {
       const raw = estimate(p.bbox, vw, vh), d = raw * calK;
-      if (best == null || d < best){ best = d; bestRaw = raw; }
       const [x,y,w,h] = p.bbox;
+      const b = ((hdg == null ? 0 : hdg) + ((x + w/2) / vw - 0.5) * hfov + 360) % 360;
+      ppl.push({b, d});
+      if (best == null || d < best){ best = d; bestRaw = raw; bestB = b; }
       const near = d < 1.2;
       octx.lineWidth = Math.max(2, vw/220);
       octx.strokeStyle = near ? '#22c3b0' : '#ff8a3d';
@@ -302,7 +312,7 @@ async function detLoop(){
       octx.fillStyle = near ? '#22c3b0' : '#ff8a3d';
       octx.fillText(label, x + fs*.3, Math.max(fs, y - fs*.3));
     });
-    live.d = best; live.raw = bestRaw; live.n = preds.length; live.at = Date.now();
+    live.d = best; live.raw = bestRaw; live.n = preds.length; live.at = Date.now(); live.b = bestB; live.ppl = ppl; live.hfov = hfov;
     showLive();
   }
   const wait = Math.max(150, 700 - (performance.now() - t0)); // ~1.4 fps: enough for 1 Hz samples, saves battery
@@ -314,6 +324,8 @@ function showLive(){
   $('#nowZone').textContent = (recording || live.d != null) ? zoneOf(live.d) + ' · ' + live.n + ' in view' : 'nearest person';
   $('#nowD').style.color = live.d == null ? '' : colorFor(live.d);
 }
+// refresh the header once a second while recording
+setInterval(() => { if (recording) showLive(); }, 1000);
 
 // ---------- GPS ----------
 let gpsWatch = null, lastPos = null;
@@ -325,6 +337,8 @@ function startGps(){
 }
 function stopGps(){ if (gpsWatch != null){ navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; } }
 $('#gpsOn').checked = gpsOn;
+$('#voiceOn').checked = voiceOn;
+$('#voiceOn').onchange = e => { voiceOn = e.target.checked; LS.set('voiceOn', voiceOn); if (recording){ voiceOn ? HDSense.startMic() : HDSense.stopMic(); } };
 $('#vidOn').checked = recVideo;
 $('#vidOn').onchange = e => { recVideo = e.target.checked; LS.set('recVideo', recVideo); if (recording){ recVideo ? startRecorder() : stopRecorder(); } };
 $('#gpsOn').onchange = e => { gpsOn = e.target.checked; LS.set('gps', gpsOn); if (recording){ gpsOn ? startGps() : stopGps(); } };
@@ -350,21 +364,29 @@ async function stopRec(){
   recording = false;
   clearInterval(tick); clearInterval(flushT);
   await flush();
-  stopCam(); stopGps();
+  stopCam(); stopGps(); HDSense.stopMic();
   if (wake){ wake.release().catch(()=>{}); wake = null; }
   $('#startBtn span').textContent = 'Start'; $('#startBtn').classList.remove('stop');
   updPill();
   showLive();
   setTimeout(renderVideos, 800);
 }
-$('#startBtn').onclick = () => recording ? stopRec() : startRec();
+$('#startBtn').onclick = () => {
+  if (!recording){ HDSense.startCompass(); if (voiceOn) HDSense.startMic(); } // permission prompts need the tap
+  recording ? stopRec() : startRec();
+};
 
 function sample(){
   const t = Date.now();
   const src = 'cam';
   if (!model || !stream || t - live.at > 3000) { updPill(); return; } // no fresh frame
   const d = live.d, n = live.n;
-  const row = {day:dayKey(t), t, d: d == null ? null : +d.toFixed(2), n, src};
+  const S = HDSense.S, v = voiceOn && S.mic === 'on' ? (S.voice ? 1 : 0) : null;
+  const f = feltOf(d, v === 1);
+  const row = {day:dayKey(t), t, d: d == null ? null : +d.toFixed(2), n, src,
+    f: f == null ? null : +f.toFixed(2), v, lvl: S.mic === 'on' ? Math.round(S.level) : null,
+    hdg: S.heading == null ? null : Math.round(S.heading), b: live.b == null ? null : Math.round(live.b),
+    ppl: (live.ppl || []).slice(0, 8).map(p => [Math.round(p.b), +p.d.toFixed(2)])};
   if (lastPos) Object.assign(row, lastPos);
   buf.push(row);
   updPill();
@@ -380,8 +402,8 @@ function updPill(){
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden'){ flush(); if (stream) stopCam(); }
-  else if (recording){ keepAwake(); startCam(); }
+  if (document.visibilityState === 'hidden'){ flush(); if (stream) stopCam(); HDSense.stopMic(); }
+  else if (recording){ keepAwake(); startCam(); if (voiceOn) HDSense.startMic(); }
 });
 window.addEventListener('pagehide', flush);
 
@@ -546,14 +568,35 @@ async function share(name, text, type){
 $('#expCsv').onclick = async () => {
   await flush();
   const rows = await getAll();
-  const head = 'time_iso,day,distance_m,zone,people_in_view,source,lat,lon,gps_acc_m';
-  const lines = rows.map(r => [new Date(r.t).toISOString(), r.day, r.d ?? '', zoneOf(r.d), r.n, r.src, r.lat ?? '', r.lon ?? '', r.acc ?? ''].join(','));
+  const head = 'time_iso,day,distance_m,zone,felt_m,voice,voice_level_db,heading_deg,nearest_bearing_deg,people_in_view,people_bearing_dist,source,lat,lon,gps_acc_m';
+  const lines = rows.map(r => [new Date(r.t).toISOString(), r.day, r.d ?? '', zoneOf(r.d), r.f ?? '', r.v ?? '', r.lvl ?? '', r.hdg ?? '', r.b ?? '', r.n, (r.ppl || []).map(p => p.join(':')).join(' '), r.src, r.lat ?? '', r.lon ?? '', r.acc ?? ''].join(','));
   share('human_distance_walk.csv', head + '\n' + lines.join('\n'), 'text/csv');
 };
 $('#expJson').onclick = async () => {
   await flush();
   const rows = await getAll();
-  share('human_distance_walk.json', JSON.stringify({app:'human-distance-walk', v:1, calK, person_h:PERSON_H, fov_long:FOV_LONG, samples:rows, videos:(await listVideos()).map(v => ({file_start_iso:new Date(v.start).toISOString(), end_iso:new Date(v.end).toISOString(), w:v.w, h:v.h, lens:v.lens, bytes:v.bytes}))}), 'application/json');
+  share('human_distance_walk.json', JSON.stringify({app:'human-distance-walk', v:2, calK, felt_rule:'voice heard -> felt = min(physical, 1.2 m); nobody seen -> 1.2 m', person_h:PERSON_H, fov_long:FOV_LONG, samples:rows, videos:(await listVideos()).map(v => ({file_start_iso:new Date(v.start).toISOString(), end_iso:new Date(v.end).toISOString(), w:v.w, h:v.h, lens:v.lens, bytes:v.bytes}))}), 'application/json');
+};
+
+// ---------- import (results of the video analysis on the Mac) ----------
+$('#impJson').onchange = async e => {
+  const file = e.target.files && e.target.files[0]; if (!file) return;
+  const msg = $('#impMsg');
+  try {
+    const j = JSON.parse(await file.text());
+    const rows = (j.samples || []).filter(r => typeof r.t === 'number').map(r => ({
+      day: r.day || dayKey(r.t), t: r.t, d: r.d ?? null, n: r.n ?? 0, src: r.src || 'video',
+      f: r.f ?? null, v: r.v ?? null, lvl: r.lvl ?? null, hdg: r.hdg ?? null, b: r.b ?? null,
+      ppl: Array.isArray(r.ppl) ? r.ppl.slice(0, 12) : [], lat: r.lat, lon: r.lon}));
+    // skip rows already imported (same time and source)
+    const have = new Set((await getAll()).map(r => r.src + '|' + r.t));
+    const fresh = rows.filter(r => !have.has(r.src + '|' + r.t));
+    await putMany(fresh);
+    msg.textContent = 'Imported ' + fresh.length + ' samples' + (rows.length - fresh.length ? ' (' + (rows.length - fresh.length) + ' already there)' : '') + '.';
+    if (fresh.length){ $('#daySel').value = fresh[0].day; }
+    refreshCurve();
+  } catch(err){ msg.textContent = 'Could not read this file: ' + err.message; }
+  e.target.value = '';
 };
 
 // ---------- boot ----------

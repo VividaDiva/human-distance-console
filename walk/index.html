@@ -102,7 +102,7 @@ nav button svg{display:block;margin:0 auto 1px}
       <span><i style="background:var(--near)"></i>near</span>
       <span><i style="background:var(--far)"></i>far</span>
       <span><i style="background:#333"></i>nobody / not recorded</span>
-      <span>dashed = Hall zones 0.45 / 1.2 / 3.6 m</span>
+      <span>dotted lines = Hall zones 0.45 / 1.2 / 3.6 m</span>
     </div>
   </div>
   <div class="card">
@@ -129,6 +129,8 @@ nav button svg{display:block;margin:0 auto 1px}
     <button id="expCsv" style="flex:1">Export CSV</button>
     <button id="expJson" style="flex:1">Export JSON</button>
   </div>
+  <label class="row" style="margin-bottom:12px"><span style="flex:1;text-align:center;border:1px solid var(--faint);border-radius:12px;padding:11px;background:#1b1b1a">Import video analysis (JSON)</span><input type="file" id="impJson" accept=".json,application/json" style="display:none"></label>
+  <div class="note" id="impMsg" style="margin:-6px 0 12px"></div>
 </section>
 
 <!-- ============ SETUP ============ -->
@@ -144,12 +146,15 @@ nav button svg{display:block;margin:0 auto 1px}
   <div class="card">
     <div class="sub">One sample per second, with GPS if allowed.</div>
     <label class="row" style="margin-top:8px;justify-content:space-between"><span>Record location</span><input type="checkbox" id="gpsOn" checked></label>
+    <label class="row" style="margin-top:8px;justify-content:space-between"><span>Record voice activity</span><input type="checkbox" id="voiceOn" checked></label>
   </div>
   <div class="card">
     <div class="sub" style="margin-bottom:6px">How it measures</div>
     <p class="note"><b>Detection</b>: an on-device person detector (COCO-SSD) finds people in the 1× back camera. Distance ≈ 1.65 m height × focal length ÷ box height; shoulder width when head or feet are cut off.<br>
     <b>Accuracy</b>: about ±20–30% before calibration. Under ~0.5 m only part of a body shows and the estimate runs long. People beside or behind you are not seen: it measures the people in front of you.<br>
     <b>Before going out</b>: open once on Wi‑Fi until "Detector ready" shows, and set Settings › Display &amp; Brightness › Auto-Lock to Never. Locking the phone or switching apps pauses the camera; it resumes when you come back.<br>
+    <b>Direction</b>: the camera sees about 55° ahead. The compass heading is saved with each sample, so every detected person gets a compass direction; turning around covers more of the circle. The 360° view is drawn on the dashboard.<br>
+    <b>Voice</b>: the microphone is only used for a loudness and speech check on the phone. No audio is recorded or sent, only voice yes/no and a level per second. It can't tell your conversation from people talking nearby, and chats or calls on the phone are not visible to a web page.<br>
     <b>Video</b>: raw camera frames, about 2–4 GB per hour. Passers-by's faces are in it, so blur before publishing.<br>
     <b>Storage</b>: everything stays on this phone. Open from the home-screen icon every time (a Safari tab keeps separate data). Export regularly.</p>
   </div>
@@ -164,6 +169,7 @@ nav button svg{display:block;margin:0 auto 1px}
 
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js" defer></script>
+<script src="sense.js" defer></script>
 <script src="app.js" defer></script>
 </body>
 </html>
