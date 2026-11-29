@@ -65,6 +65,7 @@ button:focus-visible{outline:1px solid var(--car);outline-offset:2px}
 .stage.posts .rightcol,.stage.posts .hint,.stage.posts .p-legend,.stage.posts #pModeRow{display:none}
 .gsrc{display:flex;flex-wrap:wrap;gap:4px;padding:8px 10px 0}.gsrc button{font-size:11px;display:inline-flex;align-items:center;gap:5px}
 .gsrc button i{width:8px;height:8px;display:inline-block;border-radius:50%}.gsrc button[aria-pressed=false]{opacity:.38}
+.gstay{align-items:center}.stk{font-size:11px;color:var(--dim);display:inline-flex;align-items:center;gap:4px;margin-right:8px}.stk i{display:inline-block;width:9px;height:9px}.stk .st1{border:1.6px solid #fff;transform:rotate(45deg)}.stk .st2{border:1.6px dashed #fff;transform:rotate(45deg)}.stk .st3{border:1.6px solid #ffd8a8}.stk .st4{border:1.6px dashed #ffd8a8}
 .gsum{padding:6px 10px;font-size:11px;color:var(--dim);font-family:var(--zh);border-bottom:1px solid var(--faint)}
 .glist{overflow:auto;flex:1;min-height:0;font-family:var(--zh)}
 .gitem{padding:8px 10px;border-bottom:1px solid var(--faint);font-size:12.5px;line-height:1.5}
@@ -192,10 +193,11 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
     <div class="ph"><h2>ALL GEOTAGGED POSTS<em>所有带坐标、谈到距离的帖子</em></h2></div>
     <div class="gsrc" id="gSrc"></div>
     <div class="gsrc" id="gDim"></div>
+    <div class="gsrc gstay" id="gStayRow"></div>
     <div class="gsrc"><button id="gWarp" aria-pressed="false" title="按开车时间把地图和所有帖子点一起扭曲（起点 = 时间地图上的起点，默认市中心）">按时间扭曲（开车）</button></div>
     <div class="gsum" id="gSum">载入中…</div>
     <div class="glist" id="gList"></div>
-    <div class="cap"><b>点地图上任意位置，看附近的帖子（放大后半径更小）</b><span>Reddit 画成空心圈，圈越大说到这里的帖子越多。坐标精度不同：微博/Instagram = 发帖打卡点；Flickr = 拍照的 GPS 位置（2004–2014 年，照片标题和描述）；Google/Yelp = 店铺位置；Airbnb = 房源位置（官方随机偏移 ≤150 m，住客评论，只保留讲通勤、距离、邻居、独处的，去掉了“热情好客”这类通用夸奖）；Reddit = 帖子里提到的街区或车站中心，只说明“说到这里”，不代表人在这里。实心点颜色只代表来源；外面套红圈 = AI 判断在说“远”，蓝圈 = 说“近”，没圈 = 只命中关键词、没判断。</span></div>
+    <div class="cap"><b>点地图上任意位置，看附近的帖子（放大后半径更小）</b><span>Reddit 画成空心圈，圈越大说到这里的帖子越多。坐标精度不同：微博/Instagram = 发帖打卡点；Flickr = 拍照的 GPS 位置（2004–2014 年，照片标题和描述）；Google/Yelp = 店铺位置；Airbnb = 房源位置（官方随机偏移 ≤150 m，住客评论，只保留讲通勤、距离、邻居、独处的，去掉了“热情好客”这类通用夸奖）；Reddit = 帖子里提到的街区或车站中心，只说明“说到这里”，不代表人在这里。实心点颜色只代表来源；白色菱形 = 停留·共处（实线久、虚线短），杏色方框 = 停留·等人（实线久、虚线短），从原文“待了几个小时 / 匆匆一面 / 等了一小时”等说法用规则判，较少且待审；外面套红圈 = AI 判断在说“远”，蓝圈 = 说“近”，没圈 = 只命中关键词、没判断。</span></div>
   </div>
   <div class="f hint">点击任意一点，地图实时扭曲<small>以你点的位置为起点，离它的远近换成要花的分钟</small></div>
 
@@ -768,7 +770,8 @@ $('pgMap').onclick=()=>showPage('map'); $('pgPosts').onclick=()=>showPage('posts
 // ---- all geotagged posts layer ----
 const GCOL={'Google 评论':'#ffd43b','Yelp 评论':'#ff922b','微博 2025':'#e599f7','微博 2020-08':'#9775fa','Instagram':'#f783ac','Flickr（YFCC）':'#a9e34b','Reddit（地名）':'#f1f1ec','Airbnb 评论':'#20c997'}; // source colours avoid red/blue, which mean AI 远/近
 const GDIM=['时间','社交','两者','其他'];
-const geoC={}, gchunk={}; let gOn=null, gDimOn=[1,1,1,1], gSel=null;
+const geoC={}, gchunk={}; let gOn=null, gDimOn=[1,1,1,1], gSel=null, gStay=0;
+const STAY=['','共处久','共处短','等人久','等人短'], STC=['#ffffff','#ffd8a8'];
 async function gLoad(id){
   if(!geoC[id]){$('gSum').textContent='载入中…';try{geoC[id]=await (await fetch(`data/geo/${id}_pts.json`)).json()}catch(e){geoC[id]={src:[],pts:[],n:{},n_all:{},ch:2000}}}
   const G=geoC[id]; if(cur!==id)return; if(!gOn||gOn.length!==G.src.length)gOn=G.src.map(()=>1);
@@ -776,23 +779,32 @@ async function gLoad(id){
   $('gSrc').querySelectorAll('button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;gOn[i]=1-gOn[i];b.setAttribute('aria-pressed',!!gOn[i]);drawBase();gRender()});
   $('gDim').innerHTML=GDIM.map((d,i)=>`<button data-i="${i}" aria-pressed="${!!gDimOn[i]}" title="命中的关键词类型">${d}词</button>`).join('');
   $('gDim').querySelectorAll('button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;gDimOn[i]=1-gDimOn[i];b.setAttribute('aria-pressed',!!gDimOn[i]);drawBase();gRender()});
+  const ns=G.stay?[1,2,3,4].map(v=>G.stay.filter(x=>x===v).length):[0,0,0,0];
+  $('gStayRow').innerHTML=`<button id="gStayB" aria-pressed="${!!gStay}" title="原文里说了待多久/等多久的帖子（规则判，待审）">只看停留 ${ns.reduce((a,b)=>a+b,0)}</button><span class="stk"><i class="st1"></i>共处久 ${ns[0]}</span><span class="stk"><i class="st2"></i>共处短 ${ns[1]}</span><span class="stk"><i class="st3"></i>等人久 ${ns[2]}</span><span class="stk"><i class="st4"></i>等人短 ${ns[3]}</span>`;
+  $('gStayB').onclick=()=>{gStay=1-gStay;$('gStayB').setAttribute('aria-pressed',!!gStay);if(gSel)gPick(gSel.x,gSel.y);else{drawBase();gRender()}};
   gSel=null; gRender(); if(page==='posts')drawBase();
 }
 function gWarpBtn(){const b=$('gWarp');if(!b)return;b.setAttribute('aria-pressed',warp>.5);b.textContent=warp>.5?'还原成空间地图':'按时间扭曲（开车）'}
 $('gWarp').onclick=async()=>{if(!C)return;if(warp>.5){animateTo(C.xy,0)}else{if(!T)await compute();animateTo(timeTarget(),1)}};
-function gVis(P,k){return gOn[P[k+2]]&&gDimOn[P[k+3]]}
+function gVis(P,k){if(!(gOn[P[k+2]]&&gDimOn[P[k+3]]))return false;if(!gStay)return true;const G=geoC[cur];return !!(G&&G.stay&&G.stay[k/5])}
 function drawGeo(ctx,s,ox,oy){const G=geoC[cur];if(!G||!G.pts.length)return;const P=G.pts,n=P.length/5;
   const D=plGet('g_'+cur,()=>{const b=new Float32Array(n*2);for(let i=0;i<n;i++){b[2*i]=P[5*i]*5;b[2*i+1]=P[5*i+1]*5}return b}).disp;
   const r=Math.max(1.2,Math.min(3,1.1*Math.sqrt(view.k)));ctx.globalAlpha=n>20000?.45:.7;
   const RI=G.src.indexOf('Reddit（地名）');
   if(RI>=0&&gOn[RI]){const agg=new Map();for(let k=0;k<P.length;k+=5){if(P[k+2]!==RI||!gDimOn[P[k+3]])continue;const key=P[k]+','+P[k+1];const a=agg.get(key);if(a)a[0]++;else agg.set(key,[1,k/5])}
-    ctx.strokeStyle=GCOL['Reddit（地名）'];ctx.lineWidth=1;ctx.globalAlpha=.55;
+    ctx.strokeStyle=GCOL['Reddit（地名）'];ctx.lineWidth=1;ctx.globalAlpha=gStay?.12:.55;
     for(const [c,i] of agg.values()){const x=D[2*i];if(isNaN(x))continue;ctx.beginPath();ctx.arc(ox+x*s,oy-D[2*i+1]*s,2+Math.sqrt(c)*1.1*Math.min(1.6,Math.sqrt(view.k)),0,7);ctx.stroke()}
     ctx.globalAlpha=n>20000?.45:.7}
+  if(gStay)ctx.globalAlpha=.12;
   for(let si=0;si<G.src.length;si++){if(!gOn[si]||si===RI)continue;ctx.fillStyle=GCOL[G.src[si]]||'#999';
     for(let k=0,i=0;k<P.length;k+=5,i++){if(P[k+2]!==si||!gDimOn[P[k+3]])continue;const x=D[2*i];if(isNaN(x))continue;ctx.fillRect(ox+x*s-r/2,oy-D[2*i+1]*s-r/2,r,r)}}
   ctx.globalAlpha=1;
   for(let k=0,i=0;k<P.length;k+=5,i++){if(!P[k+4]||!gVis(P,k))continue;const x=D[2*i];if(isNaN(x))continue;ctx.strokeStyle=P[k+4]>0?COL.far:COL.near;ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(ox+x*s,oy-D[2*i+1]*s,r+2,0,7);ctx.stroke()}
+  if(G.stay){const S=G.stay,rr=r+4;ctx.lineWidth=1.6;
+    for(let i=0;i<S.length;i++){const v=S[i];if(!v||!gVis(P,5*i))continue;const x=D[2*i];if(isNaN(x))continue;const X=ox+x*s,Y=oy-D[2*i+1]*s;
+      ctx.strokeStyle=v<=2?STC[0]:STC[1];ctx.setLineDash(v%2?[]:[2,2]);ctx.beginPath();
+      if(v<=2){ctx.moveTo(X,Y-rr);ctx.lineTo(X+rr,Y);ctx.lineTo(X,Y+rr);ctx.lineTo(X-rr,Y);ctx.closePath()}else ctx.rect(X-rr*.8,Y-rr*.8,rr*1.6,rr*1.6);
+      ctx.stroke()}ctx.setLineDash([])}
   if(gSel){let gx=gSel.x,gy=gSel.y;if(warp>.5&&T){const q=warpXY([gx,gy]);if(!isNaN(q[0])){gx=q[0];gy=q[1]}}const [X,Y]=[ox+gx*s,oy-gy*s];ctx.strokeStyle=COL.ink;ctx.setLineDash([3,3]);ctx.lineWidth=1;ctx.beginPath();ctx.arc(X,Y,gSel.R*s,0,7);ctx.stroke();ctx.setLineDash([])}
 }
 async function gPick(x,y){const G=geoC[cur];if(!G)return;const R=Math.max(200,Math.min(1500,16/sc())),P=G.pts,hits=[];
@@ -808,7 +820,7 @@ function gRender(){const G=geoC[cur];if(!G)return;
   $('gSum').textContent=`半径 ${Math.round(gSel.R)} m 内 ${hs.length} 条`+(hs.length?'：'+Object.entries(by).map(([s,n])=>`${s} ${n}`).join(' · '):'')+(hs.length>80?' · 显示最近 80 条':'');
   $('gList').innerHTML=hs.slice(0,80).map(h=>{const P=G.pts,k=h[2],ch=gchunk[cur+'_'+Math.floor(h[1]/G.ch)],row=ch?ch[h[1]%G.ch]:null,src=G.src[P[k+2]],lab=P[k+4];
     if(!row)return '';const kws=row[3]?row[3].split(', '):[];
-    return `<div class="gitem"><div class="m"><b style="color:${GCOL[src]}">${src}</b>${row[1]?`<span>${esc(row[1])}</span>`:''}${row[2]?`<span>${row[2]}</span>`:''}<span>${Math.round(h[0])} m</span>${lab?`<span style="color:${lab>0?COL.far:COL.near}">AI：${lab>0?'远':'近'}</span>`:''}${row[3]?`<span>词：${esc(row[3])}</span>`:''}</div>${hl(row[0],kws.concat(row[1]&&src.startsWith('Reddit')?[row[1]]:[]))}</div>`}).join('')||'<div class="gitem">这里没有帖子，换个地方点</div>';
+    return `<div class="gitem"><div class="m"><b style="color:${GCOL[src]}">${src}</b>${row[1]?`<span>${esc(row[1])}</span>`:''}${row[2]?`<span>${row[2]}</span>`:''}<span>${Math.round(h[0])} m</span>${lab?`<span style="color:${lab>0?COL.far:COL.near}">AI：${lab>0?'远':'近'}</span>`:''}${row[5]?`<span style="color:${row[5]<=2?STC[0]:STC[1]};border:1px ${row[5]%2?'solid':'dashed'} currentColor;padding:0 4px">停留：${STAY[row[5]]}</span>`:''}${row[3]?`<span>词：${esc(row[3])}</span>`:''}</div>${hl(row[0],kws.concat(row[1]&&src.startsWith('Reddit')?[row[1]]:[]))}</div>`}).join('')||'<div class="gitem">这里没有帖子，换个地方点</div>';
 }
 function drawReach(){if(!T||!C)return;const {x0,y0,nx}=C.g, L=[15,30,45,60], pop=[0,0,0,0], area=[0,0,0,0];let tot=0;
   for(const c of C.cells){const w=c[5]||0;tot+=w;const v=T.raw[(c[1]-y0)*nx+(c[0]-x0)];if(isNaN(v))continue;L.forEach((t,i)=>{if(v<=t){pop[i]+=w;area[i]+=.0625}})}
