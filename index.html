@@ -60,8 +60,11 @@ button:focus-visible{outline:1px solid var(--car);outline-offset:2px}
 .p-legend{left:calc(1.6% + 290px);bottom:2.5%;padding:8px 10px;font-size:10.5px;color:var(--dim)}
 .sw{display:inline-block;width:14px;height:9px;margin-right:4px;vertical-align:-1px}
 .rightcol{right:1.2%;top:2.5%;bottom:2.5%;width:36%;display:grid;gap:10px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,.7fr) minmax(0,1.9fr);grid-template-areas:"reach reach" "hist cell" "gsv gsv"}
-.around{max-width:1880px;margin:0 auto;display:grid;gap:10px;grid-template-columns:minmax(0,1fr) 430px;height:calc(100vh - 92px);min-height:620px}
-.around[hidden]{display:none}
+.around{max-width:1880px;margin:0 auto;display:grid;gap:10px;grid-template-columns:minmax(0,1fr) 430px;grid-template-rows:max(620px,calc(100vh - 92px)) auto}
+.arCurve{grid-column:1/-1;display:flex;flex-direction:column}.cvWrap{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:12px;padding:8px 10px}.cvWrap svg{width:100%;height:300px;cursor:crosshair}
+.cvZones{font-family:var(--zh);font-size:12px}.cvZ{display:grid;grid-template-columns:92px minmax(0,1fr) 40px;gap:6px;align-items:center;margin:5px 0}.cvZ i{display:block;height:10px}
+.cvShots{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;padding:0 10px 8px}.cvShots figure{margin:0}.cvShots img{width:100%;display:block;border:1px solid var(--faint)}.cvShots figcaption{font-size:11px;color:var(--dim);font-family:var(--zh);margin-top:2px}
+.around[hidden],.profile[hidden]{display:none}
 .arMap{position:relative;border:1px solid var(--rule);background:#000;min-height:0}.arMap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 .arHint{position:absolute;left:12px;bottom:10px;font-size:11px;color:var(--dim);font-family:var(--zh);pointer-events:none}
 .arSide{display:flex;flex-direction:column;min-height:0}.arBody{overflow:auto;flex:1;min-height:0;padding:8px 10px;font-family:var(--zh)}
@@ -71,7 +74,7 @@ button:focus-visible{outline:1px solid var(--car);outline-offset:2px}
 .arIt select{background:#000;color:var(--ink);border:1px solid var(--rule);font:inherit;font-size:11.5px;padding:2px}.arIt button{padding:0 4px;font-size:12px}
 .arDay{border:1px solid var(--faint);padding:6px 8px;margin:6px 0}
 .arLeg{font-size:10.5px;color:var(--dim);margin-top:8px}
-@media (max-width:1180px){.around{grid-template-columns:minmax(0,1fr);height:auto}.arMap{aspect-ratio:1/1}}
+@media (max-width:1180px){.around{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}.cvWrap{grid-template-columns:minmax(0,1fr)}.arMap{aspect-ratio:1/1}}
 .p-story{display:none;right:1.2%;top:2.5%;bottom:2.5%;width:34%}
 .stage.story .p-story{display:flex}
 .stage.story .rightcol,.stage.story .hint,.stage.story .p-legend,.stage.story #pModeRow,.stage.story #bSpace,.stage.story #bCentre,.stage.story .p-loc{display:none}
@@ -280,7 +283,7 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
     <div class="ph"><h2>AROUND ME 360°<em>以人为中心：四周的人离我多远</em></h2></div>
     <div class="arBody">
       <p class="stp">距离是 360° 的：身后、身侧的人也在影响你，眼睛和手机镜头只看到前面一小块（<span style="color:var(--ink)">白色扇形</span>）。灰色空心柱 = 实际站的位置，彩色实心柱 = 加上交流后<b>感觉</b>的位置。</p>
-      <div class="arRow" role="group" aria-label="场景"><button data-s="metro">地铁站台</button><button data-s="cafe">咖啡馆</button><button data-s="walk">一个人散步 + 远方视频</button><button data-s="empty">清空自己摆</button><button id="arImp" title="选手机 app 导出的 JSON 或 Mac 视频分析的 hd_import_*.json。只在你的浏览器里读，不上传">导入我的走路数据</button><input type="file" id="arFile" accept=".json,application/json" hidden></div>
+      <div class="arRow" role="group" aria-label="场景"><button data-s="metro">地铁站台</button><button data-s="cafe">咖啡馆</button><button data-s="walk">一个人散步 + 远方视频</button><button data-s="empty">清空自己摆</button><button id="arReal">11/29 实测（多伦多）</button><button id="arImp" title="选手机 app 导出的 JSON 或 Mac 视频分析的 hd_import_*.json。只在你的浏览器里读，不上传">导入我的走路数据</button><input type="file" id="arFile" accept=".json,application/json" hidden></div>
       <div class="arDay" id="arDay" hidden><div class="stctl"><span class="arL" id="arT0">—</span><input id="arT" type="range" min="0" max="0" value="0" aria-label="时间"><span class="arL" id="arT1">—</span></div><div class="arRow"><button id="arPlay">▶ 播放这一天</button><span class="arL" id="arNow"></span></div><div id="arDaySum"></div></div>
       <div class="stctl"><span class="arL">只算身体距离</span><input id="arW" type="range" min="0" max="100" value="100" aria-label="交流的作用"><span class="arL">加上交流</span></div>
       <div class="arRow"><button id="arFov" aria-pressed="false">只看眼前（视野 70°）</button><button id="arSpin" aria-pressed="true">自动旋转</button></div>
@@ -289,6 +292,12 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
       <div class="arLeg" id="arLeg"></div>
     </div>
     <div class="cap"><b>感觉距离 = 身体距离和“这种交流对应的霍尔距离”之间取折中</b><span>圈 = Edward Hall 的四个距离：亲密 0.45 m、个人 1.2 m、社交 3.6 m、公共 7.6 m。说话、对视、触碰、视频把人拉到对应的圈，戴耳机低头看手机把人推远。公式 感觉 = 身体^(1−w) × 交流圈^w，w 由上面的滑杆控制；系数是假设，不是测量，之后可以用你走路录的数据和问卷来校准。径向是对数刻度，12 m 以外压到最外圈（远方）。</span></div>
+  </div>
+  <div class="panel arCurve">
+    <div class="ph"><h2>CURVE 一天的人际距离曲线<em id="cvTitle">2026-11-29 · 多伦多 · 三段视频</em></h2></div>
+    <div class="cvWrap"><svg id="cvSvg"></svg><div class="cvZones" id="cvZones"></div></div>
+    <div class="cvShots" id="cvShots"></div>
+    <div class="cap"><b>每秒一个点 = 画面里离我最近的人</b><span id="cvCap"></span></div>
   </div>
 </div>
 <div class="profile" id="pageCity" hidden>
@@ -821,7 +830,7 @@ async function select(id){
   $('find').textContent=FIND[id]||''; if(page==='city') drawCity(); if(page==='posts') gLoad(id); if(page==='story') stEnter();
   if(location.hash.slice(1)!==id) history.replaceState(null,'','#'+id);
 }
-let rt; addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!C)return;if(page==="map"){size();drawBase();drawHist();drawVoices()}else if(page==="posts"||page==="story"){size();drawBase()}else if(page==="around")arDraw();else drawCity()},120)});
+let rt; addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!C)return;if(page==="map"){size();drawBase();drawHist();drawVoices()}else if(page==="posts"||page==="story"){size();drawBase()}else if(page==="around"){arDraw();cvDraw()}else drawCity()},120)});
 let page='map';
 function drawCity(){drawAlgo();drawDwell();drawFG();drawWords();drawCloud();drawSankeys();strip()}
 function showPage(pg){page=pg;$('pageMap').hidden=pg==='city'||pg==='around';$('pageCity').hidden=pg!=='city';$('pageAround').hidden=pg!=='around';$('pgAround').setAttribute('aria-pressed',pg==='around');$('pageMap').classList.toggle('posts',pg==='posts');$('pageMap').classList.toggle('story',pg==='story');$('pgStory').setAttribute('aria-pressed',pg==='story');
@@ -1010,11 +1019,48 @@ function arGo(to){const w0=AR.w,t0=performance.now();const st=n=>{const p=Math.m
   document.querySelectorAll('#pageAround [data-s]').forEach(b=>b.onclick=()=>{arSet(b.dataset.s);if(b.dataset.s!=='empty'){AR.w=0;$('arW').value=0;arGo(1)}});
   arLegend();arSet('metro');requestAnimationFrame(arTick);
 })();
-function arEnter(){arDraw()}
+function arEnter(){arDraw();cvEnter()}
+// ---- CURVE: daily nearest-person distance (walk app) ----
+const ZN=[[.45,'亲密','#22c3b0'],[1.2,'个人','#7fd8cc'],[3.6,'社交','#b8b8b2'],[7.6,'公共','#ffb27a'],[1e9,'更远','#ff8a3d']];
+let CV=null;
+async function cvLoad(){if(CV)return CV;try{CV=await (await fetch('data/walk_2026-11-29.json')).json()}catch(e){CV={samples:[]}}return CV}
+function cvDraw(){
+  const D=CV;if(!D||!D.samples.length)return;const S=D.samples,svg=$('cvSvg'),W=svg.clientWidth||900,H=300,m={l:46,r:10,t:14,b:46};
+  // collapse gaps > 60 s into 18 px breaks
+  const segs=[];let st=0;for(let i=1;i<=S.length;i++){if(i===S.length||S[i].t-S[i-1].t>60000){segs.push([st,i-1]);st=i}}
+  const dur=segs.reduce((a,[a0,a1])=>a+(S[a1].t-S[a0].t),0),gap=18,pw=W-m.l-m.r-gap*(segs.length-1),k=pw/dur;
+  const X=new Float64Array(S.length);let x0=m.l;segs.forEach(([a0,a1])=>{for(let i=a0;i<=a1;i++)X[i]=x0+(S[i].t-S[a0].t)*k;x0+=(S[a1].t-S[a0].t)*k+gap});
+  const y=v=>m.t+(H-m.t-m.b)*(1-(Math.log(Math.min(30,Math.max(.3,v)))-Math.log(.3))/(Math.log(30)-Math.log(.3)));
+  let h='';const bands=[[.3,.45],[.45,1.2],[1.2,3.6],[3.6,7.6],[7.6,30]];
+  bands.forEach(([a,b],i)=>{h+=`<rect x="${m.l}" y="${y(b)}" width="${W-m.l-m.r}" height="${y(a)-y(b)}" fill="${ZN[i][2]}" opacity=".07"/><text x="${m.l-6}" y="${(y(a)+y(b))/2+4}" text-anchor="end" font-size="10" fill="${ZN[i][2]}">${ZN[i][1]}</text>`});
+  [.45,1.2,3.6,7.6].forEach(v=>h+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="#3a3a37" stroke-dasharray="2 3"/><text x="${W-m.r}" y="${y(v)-3}" text-anchor="end" font-size="9" fill="#55554f">${v} m</text>`);
+  // voice strip + people count
+  const vy=H-m.b+8;S.forEach((r,i)=>{if(r.v===1)h+=`<rect x="${X[i]}" y="${vy}" width="${Math.max(1,k*1000)}" height="5" fill="#d0bfff" opacity=".7"/>`;if(r.n)h+=`<rect x="${X[i]}" y="${vy+8}" width="${Math.max(1,k*1000)}" height="${Math.min(10,r.n*2)}" fill="#8d8d87" opacity=".5"/>`});
+  h+=`<text x="${m.l-6}" y="${vy+5}" text-anchor="end" font-size="9" fill="#d0bfff">声音</text><text x="${m.l-6}" y="${vy+16}" text-anchor="end" font-size="9" fill="#8d8d87">人数</text>`;
+  // dots + rolling median line
+  S.forEach((r,i)=>{if(r.d==null)return;const zi=ZN.findIndex(z=>r.d<z[0]);h+=`<circle cx="${X[i]}" cy="${y(r.d)}" r="1.6" fill="${ZN[zi][2]}" opacity=".75"/>`});
+  segs.forEach(([a0,a1])=>{let pts=[];for(let i=a0;i<=a1;i+=5){const w=S.slice(Math.max(a0,i-15),Math.min(a1,i+15)+1).map(r=>r.d).filter(v=>v!=null).sort((a,b)=>a-b);if(w.length>=5)pts.push([X[i],y(w[w.length>>1])]);else{if(pts.length>1)h+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#f1f1ec" stroke-width="1.4"/>`;pts=[]}}
+    if(pts.length>1)h+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#f1f1ec" stroke-width="1.4"/>`;
+    const f=t=>new Date(t).toLocaleTimeString('zh-CN',{timeZone:'America/Toronto',hour:'2-digit',minute:'2-digit'});h+=`<text x="${X[a0]}" y="${H-6}" font-size="10" fill="#8d8d87">${f(S[a0].t)}</text><text x="${X[a1]}" y="${H-6}" font-size="10" fill="#8d8d87" text-anchor="end">${f(S[a1].t)}</text>`});
+  h+=`<line id="cvCur" x1="0" x2="0" y1="${m.t}" y2="${H-m.b}" stroke="#f1f1ec" opacity="0"/>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=h;
+  svg.onclick=e=>{const r=svg.getBoundingClientRect(),px=(e.clientX-r.left)*W/r.width;let bi=0,bd=1e9;for(let i=0;i<S.length;i++){const dd=Math.abs(X[i]-px);if(dd<bd){bd=dd;bi=i}}
+    if(!AR.day||AR.day.S!==S){arLoadDay(S);document.querySelectorAll('#pageAround [data-s]').forEach(b=>b.setAttribute('aria-pressed',false))}$('arT').value=bi;arAt(bi);const c=$('cvCur');c.setAttribute('x1',X[bi]);c.setAttribute('x2',X[bi]);c.setAttribute('opacity',.8);$('arCv').scrollIntoView({behavior:'smooth',block:'center'})};
+  // zone breakdown
+  const Z=[0,0,0,0,0,0];S.forEach(r=>{if(r.d==null)Z[5]++;else Z[ZN.findIndex(z=>r.d<z[0])]++});const N=S.length,v=S.filter(r=>r.v===1).length;
+  $('cvZones').innerHTML=`<div style="color:var(--ink);margin-bottom:4px">最近的人在哪个圈（${Math.round(N/60)} 分钟）</div>`+ZN.map((z,i)=>`<div class="cvZ"><span style="color:${z[2]}">${z[1]}${i<4?' &lt;'+z[0]+' m':''}</span><i style="width:${Z[i]/N*100}%;background:${z[2]}"></i><span>${Math.round(Z[i]/N*100)}%</span></div>`).join('')+
+   `<div class="cvZ"><span style="color:#55554f">没看到人</span><i style="width:${Z[5]/N*100}%;background:#3a3a37"></i><span>${Math.round(Z[5]/N*100)}%</span></div>`+
+   `<p class="stleg" style="margin-top:8px">中位距离 ${(()=>{const a=S.map(r=>r.d).filter(x=>x!=null).sort((p,q)=>p-q);return a[a.length>>1].toFixed(1)})()} m · 一秒里最多看到 ${Math.max(...S.map(r=>r.n||0))} 人 · 听到声音 ${Math.round(v/N*100)}% 的秒</p>`;
+  $('cvCap').textContent=`来源：手机 app 录像离线分析（${S.length} 秒，三段视频，已去掉位置坐标）。距离 = 1.65 m × 焦距 ÷ 人框高度，未校准，误差约 ±20–30%；镜头视野约 55°，只算到眼前的人。白线 = 30 秒滑动中位数。声音这次 ${Math.round(v/N*100)}% 的秒都判为“有人说话”，阈值偏低或街道噪声太大，所以“感觉距离”暂时不画。点曲线上任意一秒，上面 360° 图跳到那一刻。`;
+}
+async function cvEnter(){await cvLoad();cvDraw();cvShots()}
+function cvShots(){const L=(CV&&CV.shots)||[];$('cvShots').innerHTML=L.map(x=>`<figure><img src="${x.src}" alt="${esc(x.cap||'')}" loading="lazy"><figcaption>${esc(x.cap||'')}</figcaption></figure>`).join('')}
+$('arReal').onclick=async()=>{await cvLoad();arLoadDay(CV.samples);document.querySelectorAll('#pageAround [data-s]').forEach(b=>b.setAttribute('aria-pressed',false));$('arReal').setAttribute('aria-pressed',true)};
+
 // ---- walk-app import (local only) ----
 function arLoadDay(arr){
   const S=(Array.isArray(arr)?arr:arr.samples||arr.data||[]).filter(r=>r&&r.t!=null).sort((a,b)=>a.t-b.t); if(!S.length){alert('文件里没有找到采样');return}
-  const abs=S.some(r=>r.hdg!=null); AR.day={S,abs}; AR.spin=false; $('arSpin').setAttribute('aria-pressed',false);
+  const abs=S.some(r=>r.hdg!=null), vr=S.filter(r=>r.v===1).length/S.length; AR.day={S,abs,noV:vr>.9}; AR.spin=false; $('arSpin').setAttribute('aria-pressed',false);
   const dots=[];S.forEach(r=>(r.ppl||[]).forEach(([b,d])=>{if(d!=null&&isFinite(d))dots.push([b*Math.PI/180,d])}));
   const step=Math.max(1,Math.ceil(dots.length/5000));AR.dots=dots.filter((_,i)=>i%step===0);
   const t=$('arT');t.max=S.length-1;t.value=0;$('arDay').hidden=false;
@@ -1024,12 +1070,12 @@ function arLoadDay(arr){
   const N=S.length,pc=k=>Math.round(Z[k]/N*100);
   $('arDaySum').innerHTML=`<dl class="stk2"><dt>记录</dt><dd>${N.toLocaleString()} 秒 · ${dots.length.toLocaleString()} 次看到人 · ${abs?'按指南针方向（北在前）':'方向相对镜头（0° = 前方）'}</dd>
    <dt>最近的人在</dt><dd>亲密 ${pc(0)}% · 个人 ${pc(1)}% · 社交 ${pc(2)}% · 公共 ${pc(3)}% · 没看到人 ${pc(4)}%</dd>
-   <dt>听到说话</dt><dd>${v.toLocaleString()} 秒（${Math.round(v/N*100)}%）</dd>${nn?`<dt>平均距离（几何）</dt><dd>${arFmt(Math.exp(ds/nn))} → 感觉 <span style="color:var(--near)">${arFmt(Math.exp(fs/nn))}</span></dd>`:''}</dl>
+   <dt>听到说话</dt><dd>${v.toLocaleString()} 秒（${Math.round(v/N*100)}%）${AR.day.noV?'<br><span style="color:var(--far)">几乎每秒都判为有声音，检测不可靠，这次不拿声音拉近距离</span>':''}</dd>${nn&&!AR.day.noV?`<dt>平均距离（几何）</dt><dd>${arFmt(Math.exp(ds/nn))} → 感觉 <span style="color:var(--near)">${arFmt(Math.exp(fs/nn))}</span></dd>`:''}</dl>
    <p class="stleg">灰点 = 这一天所有看到过的人（实际位置）。镜头视野约 55°，四周的人只有转身时才会被录到；听到说话分不清是不是你自己在聊。感觉距离用 app 里的假设：听到说话时最近的人按 1.2 m 算。</p>`;
   arAt(0);
 }
-function arAt(i){const D=AR.day;if(!D)return;const r=D.S[i];AR.people=(r.ppl||[]).filter(q=>q[1]!=null).map(([b,d])=>({d,a:b*Math.PI/180,it:r.v===1?'talk':'none'}));
-  if(!AR.people.length&&r.v===1)AR.people=[{d:1e7,a:Math.PI,it:'video'}];
+function arAt(i){const D=AR.day;if(!D)return;const r=D.S[i];AR.people=(r.ppl||[]).filter(q=>q[1]!=null).map(([b,d])=>({d,a:b*Math.PI/180,it:r.v===1&&!D.noV?'talk':'none'}));
+  if(!AR.people.length&&r.v===1&&!D.noV)AR.people=[{d:1e7,a:Math.PI,it:'video'}];
   AR.sel=-1;$('arNow').textContent=new Date(r.t).toLocaleTimeString('zh-CN')+` · 看到 ${r.n??AR.people.length} 人${r.v===1?' · 听到说话':''}${r.d!=null?' · 最近 '+arFmt(r.d):''}`;arPanel();arDraw()}
 let arPlayT=null;
 $('arImp').onclick=()=>$('arFile').click();
