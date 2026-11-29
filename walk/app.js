@@ -1,4 +1,4 @@
-/* 人际距离 · Human Distance walk recorder
+/* Human Distance walk recorder
    Samples once per second: nearest person distance (m), person count, GPS.
    Data stay on the device in IndexedDB. */
 (() => {
@@ -9,13 +9,11 @@ const $$ = s => [...document.querySelectorAll(s)];
 // ---------- config ----------
 const PERSON_H = 1.65;      // m, average standing height
 const PERSON_W = 0.48;      // m, frontal bbox width
-const LENS_FOV = {wide:70, ultra:108}; // deg along the long side: 1x (26 mm eq.) and 0.5x (13 mm eq.)
-let FOV_LONG = 70;
+const FOV_LONG = 70;        // deg along the long side, iPhone 1x camera (26 mm eq.)
 const ZONES = [             // Edward T. Hall proxemic zones
-  {k:'亲密', max:0.45}, {k:'个人', max:1.2}, {k:'社交', max:3.6}, {k:'公共', max:Infinity}
+  {k:'Intimate', max:0.45}, {k:'Personal', max:1.2}, {k:'Social', max:3.6}, {k:'Public', max:Infinity}
 ];
-const zoneOf = d => d == null ? '没人' : ZONES.find(z => d < z.max).k;
-const ZONE_TXT = {亲密:'亲密距离 · 贴身', 个人:'个人距离 · 伸手可及', 社交:'社交距离 · 几步之外', 公共:'公共距离 · 远处', 没人:'身边没看到人'};
+const zoneOf = d => d == null ? 'Nobody' : ZONES.find(z => d < z.max).k;
 
 // ---------- settings ----------
 const LS = {
@@ -23,9 +21,7 @@ const LS = {
   set(k, v){ try { localStorage.setItem('hdw_'+k, JSON.stringify(v)); } catch(e){} }
 };
 let calK = LS.get('calK', 1);
-let mode = LS.get('mode', 'cam');
 let gpsOn = LS.get('gps', true);
-let lens = LS.get('lens', 'wide');
 let recVideo = LS.get('recVideo', true);
 
 // ---------- IndexedDB ----------
@@ -95,32 +91,6 @@ $$('nav button').forEach(b => b.onclick = () => {
   window.scrollTo(0,0);
 });
 
-// ---------- mode ----------
-function setMode(m){
-  mode = m; LS.set('mode', m);
-  $$('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
-  $('#camPane').style.display = m === 'cam' ? '' : 'none';
-  $('#tapPane').style.display = m === 'tap' ? '' : 'none';
-  if (recording){ if (m === 'cam') startCam(); else stopCam(); }
-  live.d = null; live.n = 0; showLive();
-}
-$$('#modeSeg button').forEach(b => b.onclick = () => setMode(b.dataset.m));
-function setLens(l){
-  lens = l; LS.set('lens', l);
-  $$('#lensSeg button').forEach(b => b.classList.toggle('on', b.dataset.l === l));
-  if (stream){ stopCam(); startCam(); }
-}
-$$('#lensSeg button').forEach(b => b.onclick = () => setLens(b.dataset.l));
-$$('#lensSeg button').forEach(b => b.classList.toggle('on', b.dataset.l === lens));
-
-let tapZone = undefined; // undefined = not chosen yet, null = nobody
-$$('.zones button').forEach(b => b.onclick = () => {
-  tapZone = b.dataset.z === 'none' ? null : parseFloat(b.dataset.z);
-  $$('.zones button').forEach(x => x.classList.toggle('on', x === b));
-  live.d = tapZone; live.n = tapZone == null ? 0 : 1; showLive();
-  if (navigator.vibrate) navigator.vibrate(15);
-});
-
 // ---------- camera + detection ----------
 const vid = $('#vid'), ov = $('#ov'), octx = ov.getContext('2d');
 let stream = null, model = null, modelP = null, detTimer = null;
@@ -128,26 +98,24 @@ const live = {d:null, n:0, at:0, raw:null};
 
 function loadModel(){
   if (modelP) return modelP;
-  $('#camMsg').textContent = '正在加载识人模型（第一次约 5–10 MB）…';
+  $('#camMsg').textContent = 'Loading person detector (first time ~5–10 MB)…';
   modelP = (async () => {
     for (let i = 0; i < 50 && !(window.cocoSsd && window.tf); i++) await new Promise(r => setTimeout(r, 200));
-    if (!window.cocoSsd) throw new Error('模型脚本没加载上，检查网络');
+    if (!window.cocoSsd) throw new Error('detector script did not load, check the network');
     try { await tf.setBackend('webgl'); } catch(e) {}
     model = await cocoSsd.load({base:'lite_mobilenet_v2'});
     return model;
   })();
-  modelP.catch(e => { modelP = null; $('#camMsg').textContent = '模型加载失败：' + e.message + '。可先用“手动点选”。'; });
+  modelP.catch(e => { modelP = null; $('#camMsg').textContent = 'Detector failed to load: ' + e.message; });
   return modelP;
 }
 
 async function lensDeviceId(){
-  // iPhone lists its back lenses by name; pick the one matching the chosen lens
+  // pin the plain 1x back lens: iPhone's multi-lens "virtual" camera can switch lenses mid-walk,
+  // which would change the field of view used for the distance estimate
   try {
     const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
-    const ultra = devs.find(d => /ultra|超广角/i.test(d.label));
     const wide = devs.find(d => /^(back camera|后置相机|後置相機)$/i.test(d.label.trim()));
-    $('#lensSeg').style.display = ultra ? '' : 'none';
-    if (lens === 'ultra' && ultra) return ultra.deviceId;
     if (wide) return wide.deviceId;
   } catch(e){}
   return null;
@@ -163,15 +131,14 @@ async function startCam(){
       stream.getTracks().forEach(t => t.stop());
       stream = await navigator.mediaDevices.getUserMedia({video:{...base, deviceId:{exact:id}}, audio:false});
     }
-    FOV_LONG = LENS_FOV[lens === 'ultra' && $('#lensSeg').style.display !== 'none' ? 'ultra' : 'wide'];
   } catch(e){
-    $('#camMsg').innerHTML = '没拿到摄像头（' + (e && e.name || '') + '）。<br>在 设置 › Safari › 摄像头 里允许，或改用“手动点选”。';
+    $('#camMsg').innerHTML = 'No camera access (' + (e && e.name || '') + ').<br>Allow it in Settings › Safari › Camera.';
     return;
   }
   vid.srcObject = stream;
   await vid.play().catch(()=>{});
   const st = stream.getVideoTracks()[0].getSettings();
-  const fit = () => { if (vid.videoWidth) $('#camWrap').style.aspectRatio = vid.videoWidth + '/' + vid.videoHeight; $('#camRes').textContent = vid.videoWidth + '×' + vid.videoHeight + (st.frameRate ? ' · ' + Math.round(st.frameRate) + 'fps' : ''); };
+  const fit = () => { $('#camRes').textContent = vid.videoWidth ? vid.videoWidth + '×' + vid.videoHeight + (st.frameRate ? ' · ' + Math.round(st.frameRate) + 'fps' : '') : ''; };
   fit(); vid.onresize = fit; vid.onloadedmetadata = fit;
   if (recording && recVideo) startRecorder();
   try { await loadModel(); } catch(e){ return; }
@@ -184,11 +151,13 @@ function stopCam(){
   if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; }
   vid.srcObject = null;
   octx.clearRect(0,0,ov.width,ov.height);
-  if (!recording) $('#camMsg').innerHTML = '开始记录后打开后置摄像头，<br>在手机上识别画面中的人并估算距离。<br>画面会录成视频存在手机里。';
+  $('#camRes').textContent = '';
+  if (!recording) $('#camMsg').innerHTML = IDLE_MSG;
 }
 
 // ---------- video recording (raw camera frames, no boxes) ----------
 let recorder = null, curVid = null, chunkN = 0;
+const memChunks = {}, memVideos = {}; // fallback when the phone refuses to store video
 function pickMime(){
   for (const m of ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'])
     if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
@@ -204,19 +173,30 @@ function startRecorder(){
   const px = (vid.videoWidth || 1440) * (vid.videoHeight || 1080);
   try { recorder = new MediaRecorder(stream, {mimeType:mime || undefined, videoBitsPerSecond: px > 1.5e6 ? 8e6 : 5e6}); }
   catch(e){ try { recorder = new MediaRecorder(stream); } catch(e2){ recorder = null; return; } }
-  const v = curVid = {id:'v' + Date.now(), start:Date.now(), end:Date.now(), day:dayKey(Date.now()), mime:recorder.mimeType || mime || 'video/mp4', bytes:0, w:vid.videoWidth, h:vid.videoHeight, lens:FOV_LONG === LENS_FOV.ultra ? '0.5x' : '1x', parts:0};
+  const v = curVid = {id:'v' + Date.now(), start:Date.now(), end:Date.now(), day:dayKey(Date.now()), mime:recorder.mimeType || mime || 'video/mp4', bytes:0, w:vid.videoWidth, h:vid.videoHeight, lens:'1x', parts:0};
   chunkN = 0;
-  putRow('videos', v);
+  memVideos[v.id] = v;
+  putRow('videos', v).catch(() => {});
   recorder.ondataavailable = async e => {
     if (!e.data || !e.data.size) return;
     v.bytes += e.data.size; v.end = Date.now(); v.parts = ++chunkN;
-    try { await putRow('chunks', {vid:v.id, i:chunkN, blob:e.data}); await putRow('videos', v); }
-    catch(err){ $('#vidState').textContent = '⚠ 手机空间不够，视频停止保存'; }
-    if (curVid === v) $('#vidState').textContent = '● 录像中 · ' + fmtBytes(v.bytes);
+    const i = chunkN, blob = e.data;
+    let ok = false;
+    if (!v.mem){
+      try { await putRow('chunks', {vid:v.id, i, blob}); ok = true; }
+      catch(err1){
+        // Safari (esp. private browsing) can refuse Blobs in IndexedDB but accept raw bytes
+        try { await putRow('chunks', {vid:v.id, i, buf:await blob.arrayBuffer(), type:blob.type}); ok = true; }
+        catch(err2){ v.mem = true; }
+      }
+    }
+    if (!ok){ (memChunks[v.id] = memChunks[v.id] || []).push({i, blob}); }
+    putRow('videos', v).catch(() => {});
+    if (curVid === v) $('#vidState').textContent = (v.mem ? 'REC (memory only, save right after) · ' : 'REC · ') + fmtBytes(v.bytes);
   };
   recorder.onstop = () => { renderVideos(); };
   recorder.start(4000); // a chunk every 4 s goes to storage, so a crash loses at most ~4 s
-  $('#vidState').textContent = '● 录像中';
+  $('#vidState').textContent = 'REC';
 }
 function stopRecorder(){
   if (!recorder) return;
@@ -227,15 +207,19 @@ function stopRecorder(){
 const fmtBytes = b => b > 1e9 ? (b/1e9).toFixed(2) + ' GB' : b > 1e6 ? (b/1e6).toFixed(0) + ' MB' : Math.max(1, Math.round(b/1e3)) + ' KB';
 
 async function listVideos(){
-  const d = await db();
-  return new Promise(res => { const q = d.transaction('videos').objectStore('videos').getAll(); q.onsuccess = () => res(q.result.sort((a,b) => b.start - a.start)); q.onerror = () => res([]); });
+  let rows = [];
+  try { const d = await db(); rows = await new Promise(res => { const q = d.transaction('videos').objectStore('videos').getAll(); q.onsuccess = () => res(q.result); q.onerror = () => res([]); }); } catch(e){}
+  const by = {}; rows.forEach(r => by[r.id] = r); Object.values(memVideos).forEach(v => by[v.id] = v);
+  return Object.values(by).sort((a,b) => b.start - a.start);
 }
 async function videoBlob(v){
-  const d = await db();
-  const parts = await new Promise(res => { const q = d.transaction('chunks').objectStore('chunks').index('vid').getAll(v.id); q.onsuccess = () => res(q.result.sort((a,b) => a.i - b.i)); });
-  return new Blob(parts.map(p => p.blob), {type:v.mime.split(';')[0]});
+  let parts = [];
+  try { const d = await db(); parts = await new Promise(res => { const q = d.transaction('chunks').objectStore('chunks').index('vid').getAll(v.id); q.onsuccess = () => res(q.result); q.onerror = () => res([]); }); } catch(e){}
+  parts = parts.concat(memChunks[v.id] || []).sort((a,b) => a.i - b.i);
+  return new Blob(parts.map(p => p.blob || p.buf), {type:v.mime.split(';')[0]});
 }
 async function deleteVideo(id){
+  delete memChunks[id]; delete memVideos[id];
   const d = await db();
   const keys = await new Promise(res => { const q = d.transaction('chunks').objectStore('chunks').index('vid').getAllKeys(id); q.onsuccess = () => res(q.result); });
   await new Promise(res => { const tx = d.transaction(['chunks','videos'], 'readwrite'); keys.forEach(k => tx.objectStore('chunks').delete(k)); tx.objectStore('videos').delete(id); tx.oncomplete = res; });
@@ -245,33 +229,33 @@ async function renderVideos(){
   const box = $('#vidList'); if (!box) return;
   const vs = (await listVideos()).filter(v => v.bytes > 0).slice(0, 12);
   box.innerHTML = '';
-  if (!vs.length){ box.innerHTML = '<div class="note">还没有录像。开始记录时会自动录。</div>'; return; }
+  if (!vs.length){ box.innerHTML = '<div class="note">No videos yet. Video records automatically while you record.</div>'; return; }
   vs.forEach(v => {
     const row = document.createElement('div'); row.className = 'vrow';
     const info = document.createElement('div');
     info.innerHTML = '<b></b><div class="note"></div>';
     info.querySelector('b').textContent = v.day.slice(5) + ' ' + hhmm(v.start) + '–' + hhmm(v.end);
-    info.querySelector('.note').textContent = fmtDur(Math.max(1, Math.round((v.end - v.start)/1000))) + ' · ' + fmtBytes(v.bytes) + ' · ' + (v.w && v.h ? v.w + '×' + v.h : '') + ' · ' + v.lens + (v.saved ? ' · ✓ 已存' : '');
+    info.querySelector('.note').textContent = fmtDur(Math.max(1, Math.round((v.end - v.start)/1000))) + ' · ' + fmtBytes(v.bytes) + ' · ' + (v.w && v.h ? v.w + '×' + v.h : '') + ' · ' + v.lens + (v.saved ? ' · ✓ saved' : '');
     const btns = document.createElement('div'); btns.className = 'row';
-    const save = document.createElement('button'); save.textContent = ready[v.id] ? '存到相册' : '准备保存';
-    const del = document.createElement('button'); del.textContent = '删'; del.style.color = 'var(--far)';
+    const save = document.createElement('button'); save.textContent = ready[v.id] ? 'Save to Photos' : 'Prepare';
+    const del = document.createElement('button'); del.textContent = 'Delete'; del.style.color = 'var(--far)';
     save.onclick = async () => {
       if (!ready[v.id]){
-        save.textContent = '准备中…';
+        save.textContent = 'Preparing…';
         const b = await videoBlob(v);
         const ext = v.mime.includes('mp4') ? 'mp4' : 'webm';
         ready[v.id] = new File([b], 'human_distance_' + v.day + '_' + hhmm(v.start).replace(':','') + '.' + ext, {type:b.type});
-        save.textContent = '存到相册'; return;
+        save.textContent = 'Save to Photos'; return;
       }
       const f = ready[v.id];
       try {
         if (navigator.canShare && navigator.canShare({files:[f]})){ await navigator.share({files:[f]}); }
         else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); }
         v.saved = true; putRow('videos', v); renderVideos();
-      } catch(e){ if (e.name !== 'AbortError') save.textContent = '再点一次'; }
+      } catch(e){ if (e.name !== 'AbortError') save.textContent = 'Tap again'; }
     };
     del.onclick = async () => {
-      if (del.dataset.arm !== '1'){ del.dataset.arm = '1'; del.textContent = '确认删'; setTimeout(() => { del.dataset.arm = ''; del.textContent = '删'; }, 3000); return; }
+      if (del.dataset.arm !== '1'){ del.dataset.arm = '1'; del.textContent = 'Confirm'; setTimeout(() => { del.dataset.arm = ''; del.textContent = 'Delete'; }, 3000); return; }
       await deleteVideo(v.id); delete ready[v.id]; renderVideos();
     };
     btns.append(save, del);
@@ -327,8 +311,7 @@ async function detLoop(){
 
 function showLive(){
   $('#nowD').textContent = live.d == null ? '—' : live.d.toFixed(1);
-  $('#nowN').textContent = live.n;
-  $('#nowZone').textContent = recording || live.d != null ? ZONE_TXT[zoneOf(live.d)] : ' ';
+  $('#nowZone').textContent = (recording || live.d != null) ? zoneOf(live.d) + ' · ' + live.n + ' in view' : 'nearest person';
   $('#nowD').style.color = live.d == null ? '' : colorFor(live.d);
 }
 
@@ -356,9 +339,9 @@ async function keepAwake(){
 let recording = false, tick = null, buf = [], flushT = null, recStart = 0;
 async function startRec(){
   recording = true; recStart = Date.now();
-  $('#startBtn').textContent = '停止记录'; $('#startBtn').classList.add('stop');
+  $('#startBtn span').textContent = 'Stop'; $('#startBtn').classList.add('stop');
   keepAwake(); startGps();
-  if (mode === 'cam') startCam();
+  startCam();
   tick = setInterval(sample, 1000);
   flushT = setInterval(flush, 10000);
   updPill();
@@ -369,22 +352,18 @@ async function stopRec(){
   await flush();
   stopCam(); stopGps();
   if (wake){ wake.release().catch(()=>{}); wake = null; }
-  $('#startBtn').textContent = '开始记录'; $('#startBtn').classList.remove('stop');
+  $('#startBtn span').textContent = 'Start'; $('#startBtn').classList.remove('stop');
   updPill();
+  showLive();
   setTimeout(renderVideos, 800);
 }
 $('#startBtn').onclick = () => recording ? stopRec() : startRec();
 
 function sample(){
   const t = Date.now();
-  let d, n, src = mode;
-  if (mode === 'cam'){
-    if (!model || !stream || t - live.at > 3000) { updPill(); return; } // no fresh frame
-    d = live.d; n = live.n;
-  } else {
-    if (tapZone === undefined) { updPill(); return; }
-    d = tapZone; n = tapZone == null ? 0 : 1;
-  }
+  const src = 'cam';
+  if (!model || !stream || t - live.at > 3000) { updPill(); return; } // no fresh frame
+  const d = live.d, n = live.n;
   const row = {day:dayKey(t), t, d: d == null ? null : +d.toFixed(2), n, src};
   if (lastPos) Object.assign(row, lastPos);
   buf.push(row);
@@ -394,35 +373,35 @@ async function flush(){ const b = buf; buf = []; try { await putMany(b); } catch
 
 function updPill(){
   const p = $('#recPill');
-  if (!recording){ p.textContent = '未记录'; p.classList.remove('live'); return; }
+  if (!recording){ p.textContent = 'Ready'; p.classList.remove('live'); return; }
   const s = Math.floor((Date.now() - recStart)/1000);
-  p.textContent = '● ' + fmtDur(s);
+  p.textContent = '● REC ' + fmtDur(s);
   p.classList.add('live');
 }
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden'){ flush(); if (stream) stopCam(); }
-  else if (recording){ keepAwake(); if (mode === 'cam') startCam(); }
+  else if (recording){ keepAwake(); startCam(); }
 });
 window.addEventListener('pagehide', flush);
 
 // ---------- calibration ----------
 $('#calK').textContent = calK.toFixed(2);
 $('#calBtn').onclick = () => {
-  if (mode !== 'cam' || !stream || live.raw == null || Date.now() - live.at > 2000){
-    alertMsg('先在“记录”页用摄像头模式开始记录，让画面里识别到这个人，再回来点。'); return;
+  if (!stream || live.raw == null || Date.now() - live.at > 2000){
+    alertMsg('Start recording first so the person is detected, then come back and tap.'); return;
   }
   calK = 2 / live.raw; LS.set('calK', calK);
   $('#calK').textContent = calK.toFixed(2);
-  alertMsg('已校准：系数 ' + calK.toFixed(2));
+  alertMsg('Calibrated: factor ' + calK.toFixed(2));
 };
 $('#calReset').onclick = e => { e.preventDefault(); calK = 1; LS.set('calK', 1); $('#calK').textContent = '1.00'; };
 function alertMsg(m){ const el = $('#calMsg'); el.textContent = m; clearTimeout(alertMsg.t); alertMsg.t = setTimeout(() => el.textContent = '', 5000); }
 
 $('#wipe').onclick = async () => {
   const b = $('#wipe');
-  if (b.dataset.arm !== '1'){ b.dataset.arm = '1'; b.textContent = '再点一次确认删除'; setTimeout(() => { b.dataset.arm = ''; b.textContent = '删除这台手机上的全部记录'; }, 4000); return; }
-  await wipeAll(); b.dataset.arm = ''; b.textContent = '已删除';
+  if (b.dataset.arm !== '1'){ b.dataset.arm = '1'; b.textContent = 'Tap again to delete everything'; setTimeout(() => { b.dataset.arm = ''; b.textContent = 'Delete all data on this phone'; }, 4000); return; }
+  await wipeAll(); b.dataset.arm = ''; b.textContent = 'Deleted';
 };
 
 // ---------- colours ----------
@@ -436,7 +415,7 @@ function colorFor(d){
 }
 
 // ---------- curve ----------
-const fmtDur = s => s < 60 ? s + '秒' : s < 3600 ? Math.floor(s/60) + '分' + (s%60 ? String(s%60).padStart(2,'0') + '秒' : '') : Math.floor(s/3600) + '小时' + String(Math.floor(s%3600/60)).padStart(2,'0') + '分';
+const fmtDur = s => s < 60 ? s + 's' : s < 3600 ? Math.floor(s/60) + 'm ' + String(s%60).padStart(2,'0') + 's' : Math.floor(s/3600) + 'h ' + String(Math.floor(s%3600/60)).padStart(2,'0') + 'm';
 const hhmm = t => { const d = new Date(t); return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0'); };
 const NS = 'http://www.w3.org/2000/svg';
 function el(tag, attrs, parent, text){ const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
@@ -449,7 +428,7 @@ async function refreshCurve(){
   if (!days.includes(today)) days.unshift(today);
   const cur = sel.value || today;
   sel.innerHTML = '';
-  days.forEach(d => { const o = document.createElement('option'); o.value = d; o.textContent = d === today ? d + '（今天）' : d; sel.appendChild(o); });
+  days.forEach(d => { const o = document.createElement('option'); o.value = d; o.textContent = d === today ? d + ' (today)' : d; sel.appendChild(o); });
   sel.value = days.includes(cur) ? cur : today;
   drawDay(await getDay(sel.value));
 }
@@ -472,8 +451,8 @@ function drawDay(rows){
   const bands = [[yMin,0.45,'#22c3b0',.13],[0.45,1.2,'#22c3b0',.06],[1.2,3.6,'#ff8a3d',.04],[3.6,yMax,'#ff8a3d',.09]];
   bands.forEach(([a,b,c,o]) => el('rect',{x:L,y:ly(b),width:W-L-R,height:ly(a)-ly(b),fill:c,'fill-opacity':o},svg));
   [0.45,1.2,3.6].forEach(v => el('line',{x1:L,x2:W-R,y1:ly(v),y2:ly(v),stroke:'#555','stroke-dasharray':'2 3','stroke-width':.6},svg));
-  [[0.3,'0.3'],[1,'1'],[3,'3'],[10,'10 米']].forEach(([v,s]) => el('text',{x:L-4,y:ly(v)+3,'text-anchor':'end'},svg,s));
-  ['亲密','个人','社交','公共'].forEach((s,i) => el('text',{x:W-R-2,y:ly([0.3,0.75,2.1,6.5][i])+3,'text-anchor':'end','fill-opacity':.7},svg,s));
+  [[0.3,'0.3'],[1,'1'],[3,'3'],[10,'10 m']].forEach(([v,s]) => el('text',{x:L-4,y:ly(v)+3,'text-anchor':'end'},svg,s));
+  ['Intimate','Personal','Social','Public'].forEach((s,i) => el('text',{x:W-R-2,y:ly([0.3,0.75,2.1,6.5][i])+3,'text-anchor':'end','fill-opacity':.7},svg,s));
   // x ticks
   const hours = (t1 - t0)/3600e3, step = hours <= 3 ? 0.5 : hours <= 8 ? 1 : hours <= 14 ? 2 : 3;
   for (let t = t0; t <= t1 + 1; t += step*3600e3){
@@ -483,7 +462,7 @@ function drawDay(rows){
   el('line',{x1:L,x2:W-R,y1:H-B,y2:H-B,stroke:'#555'},svg);
 
   if (!rows.length){
-    el('text',{x:(L+W)/2,y:(T+H-B)/2,'text-anchor':'middle',style:'font-size:12px'},svg,'今天还没有记录。去“记录”页走一段。');
+    el('text',{x:(L+W)/2,y:(T+H-B)/2,'text-anchor':'middle',style:'font-size:12px'},svg,'Nothing recorded on this day yet.');
     stats([]); return;
   }
   // bin into ~1 px columns: median distance per bin
@@ -511,7 +490,7 @@ function drawDay(rows){
 
 function stats(rows){
   // durations: each sample counts until next sample, capped at 5 s
-  const z = {亲密:0, 个人:0, 社交:0, 公共:0, 没人:0};
+  const z = {Intimate:0, Personal:0, Social:0, Public:0, Nobody:0};
   let total = 0; const ds = [];
   rows.forEach((r, i) => {
     const nx = rows[i+1];
@@ -521,18 +500,18 @@ function stats(rows){
   });
   ds.sort((a,b) => a-b);
   $('#sDur').textContent = total ? fmtDur(Math.round(total)) : '—';
-  $('#sMed').textContent = ds.length ? ds[Math.floor(ds.length/2)].toFixed(1) + ' 米' : '—';
-  $('#sClose').textContent = total ? fmtDur(Math.round(z.亲密 + z.个人)) : '—';
+  $('#sMed').textContent = ds.length ? ds[Math.floor(ds.length/2)].toFixed(1) + ' m' : '—';
+  $('#sClose').textContent = total ? fmtDur(Math.round(z.Intimate + z.Personal)) : '—';
 
   // zone bars
   const svg = $('#zoneBar'); svg.innerHTML = '';
-  const keys = ['亲密','个人','社交','公共','没人'], cols = ['#22c3b0','#5fc9b9','#d8a479','#ff8a3d','#3a3a37'];
+  const keys = ['Intimate','Personal','Social','Public','Nobody'], cols = ['#22c3b0','#5fc9b9','#d8a479','#ff8a3d','#3a3a37'];
   const mx = Math.max(1, ...keys.map(k => z[k]));
   keys.forEach((k, i) => {
     const y = 4 + i*23;
     el('text',{x:0,y:y+12},svg,k);
-    el('rect',{x:34,y,width:Math.max(1,(250)*z[k]/mx),height:15,rx:3,fill:cols[i]},svg);
-    el('text',{x:34 + Math.max(1,250*z[k]/mx) + 6,y:y+12},svg, z[k] ? fmtDur(Math.round(z[k])) + (total ? ' · ' + Math.round(100*z[k]/total) + '%' : '') : '0');
+    el('rect',{x:60,y,width:Math.max(1,(220)*z[k]/mx),height:15,rx:3,fill:cols[i]},svg);
+    el('text',{x:60 + Math.max(1,220*z[k]/mx) + 6,y:y+12},svg, z[k] ? fmtDur(Math.round(z[k])) + (total ? ' · ' + Math.round(100*z[k]/total) + '%' : '') : '0');
   });
 
   // encounters: runs with d < 1.2 m, gaps ≤ 3 s, length ≥ 3 s
@@ -547,10 +526,10 @@ function stats(rows){
   if (cur) enc.push(cur);
   const good = enc.filter(e => e.end - e.start >= 2000).reverse().slice(0, 8);
   const tb = $('#encTbl'); tb.innerHTML = '';
-  if (!good.length){ const tr = tb.insertRow(); tr.insertCell().textContent = '还没有'; tr.insertCell(); return; }
+  if (!good.length){ const tr = tb.insertRow(); tr.insertCell().textContent = 'None yet'; tr.insertCell(); return; }
   good.forEach(e => {
     const tr = tb.insertRow();
-    tr.insertCell().textContent = hhmm(e.start) + ' · 最近 ' + e.min.toFixed(1) + ' 米';
+    tr.insertCell().textContent = hhmm(e.start) + ' · closest ' + e.min.toFixed(1) + ' m';
     tr.insertCell().textContent = fmtDur(Math.round((e.end - e.start)/1000) + 1);
   });
 }
@@ -578,12 +557,22 @@ $('#expJson').onclick = async () => {
 };
 
 // ---------- boot ----------
-setMode(mode);
-db().then(renderVideos).catch(() => {});
+const IDLE_MSG = 'Tap <b>Start</b> to open the back camera.<br>People are detected on the phone and their<br>distance is estimated. Raw video is recorded too.';
+$('#camMsg').innerHTML = IDLE_MSG;
+showLive();
+db().then(renderVideos).then(storageCheck).catch(() => storageWarn());
+async function storageCheck(){
+  // can this browser keep video on the device? (Safari private browsing usually can't)
+  try { await putRow('chunks', {vid:'_probe', i:0, blob:new Blob([new Uint8Array(1024)])}); await deleteVideo('_probe'); }
+  catch(e){ storageWarn(); }
+}
+function storageWarn(){
+  const w = $('#storeWarn'); if (w) w.style.display = '';
+}
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 // download + cache the model as soon as the app opens, so it is ready (and cached) before going out
 window.addEventListener('load', () => {
-  loadModel().then(() => { if (!recording) $('#camMsg').innerHTML = '✓ 识人模型已就绪（已存到手机，离线也能用）<br>点“开始记录”打开摄像头。'; }).catch(() => {});
+  loadModel().then(() => { if (!recording) $('#camMsg').innerHTML = '✓ Detector ready (cached, works offline)<br>Tap <b>Start</b> to open the camera.'; }).catch(() => {});
 });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
