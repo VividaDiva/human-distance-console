@@ -191,7 +191,7 @@ async function detLoop(){
     live.d = best; live.raw = bestRaw; live.n = preds.length; live.at = Date.now();
     showLive();
   }
-  const wait = Math.max(60, 350 - (performance.now() - t0));
+  const wait = Math.max(150, 700 - (performance.now() - t0)); // ~1.4 fps: enough for 1 Hz samples, saves battery
   detTimer = setTimeout(detLoop, wait);
 }
 
@@ -447,5 +447,9 @@ $('#expJson').onclick = async () => {
 // ---------- boot ----------
 setMode(mode);
 db().catch(() => {});
+// download + cache the model as soon as the app opens, so it is ready (and cached) before going out
+window.addEventListener('load', () => {
+  loadModel().then(() => { if (!recording) $('#camMsg').innerHTML = '✓ 识人模型已就绪（已存到手机，离线也能用）<br>点“开始记录”打开摄像头。'; }).catch(() => {});
+});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
