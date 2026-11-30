@@ -52,6 +52,7 @@ button:focus-visible{outline:1px solid var(--car);outline-offset:2px}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:1px 14px;margin:8px 0 0}
 .kv dt{color:var(--dim)} .kv dd{margin:0;font-variant-numeric:tabular-nums}
 .ttl{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px}.ttl h1{margin:0}.cityRow{margin-top:0}
+.stCa{border:1px solid var(--faint);padding:8px 10px;margin:8px 0;font-family:var(--zh);font-size:12px}.stCaH{color:var(--ink);font-weight:600;margin-bottom:6px}.stCaR{display:grid;grid-template-columns:78px 1fr;gap:6px;margin:3px 0;color:var(--dim);line-height:1.45}.stCaR b{font-weight:600}.stCaR .no{color:#8d8d87;text-decoration:line-through}.stCaR .mid{color:#ffb27a}.stCaR .yes{color:var(--near)}.stCaF{color:var(--dim);margin:6px 0 0;line-height:1.5}.stCaF a{color:var(--ink)}
 .btnrow{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
 .btnrow button{font-size:11px;padding:3px 7px}
 .hint{left:1.6%;top:46%;font-family:var(--zh);font-size:13px;letter-spacing:.08em;color:var(--ink);pointer-events:none;text-shadow:0 0 6px #000,0 0 2px #000}
@@ -233,12 +234,19 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
     <div class="cap"><b>点地图上任意位置，看附近的帖子（放大后半径更小）</b><span>Reddit 画成空心圈，圈越大说到这里的帖子越多。坐标精度不同：微博/Instagram = 发帖打卡点；Flickr = 拍照的 GPS 位置（2004–2014 年，照片标题和描述）；Google/Yelp = 店铺位置；Airbnb = 房源位置（官方随机偏移 ≤150 m，住客评论，只保留讲通勤、距离、邻居、独处的，去掉了“热情好客”这类通用夸奖）；Reddit = 帖子里提到的街区或车站中心，只说明“说到这里”，不代表人在这里。实心点颜色只代表来源；白色菱形 = 停留·共处（实线久、虚线短），淡紫方框 = 停留·等人（实线久、虚线短），从原文“待了几个小时 / 匆匆一面 / 等了一小时”等说法用规则判，较少且待审；外面套橙圈 = AI 判断在说“远”，青圈 = 说“近”，没圈 = 只命中关键词、没判断。</span></div>
   </div>
   <div class="f panel p-story" id="pStory">
-    <div class="ph"><h2>交通近，人情远<em>城市越密，交通距离越短，心理距离越长</em></h2></div>
+    <div class="ph"><h2>交通近，人情远？<em>地图上看着像，因果分析后：城市密 ≠ 人冷淡</em></h2></div>
     <div class="stbody">
       <div class="stctl" role="group" aria-label="距离类型"><button id="stT" aria-pressed="false">交通距离</button><input id="stRange" type="range" min="-100" max="100" value="0" aria-label="从交通距离到社会分钟"><button id="stH" aria-pressed="false">社会分钟</button></div>
       <div class="stctl2"><button id="stR" aria-pressed="true">真实空间</button><button id="stPlay">▶ 播放主线</button></div>
       <p class="stp" id="stMode"></p>
       <p class="stleg"><span style="color:var(--far)">●</span> 停留+心理系数 &gt;1（被推远） <span style="color:var(--near)">●</span> &lt;1（被拉近） · 颜色越实差得越多，点越大评论越多 · 来源 Airbnb 住客评论正则判定（上海只有心理），相关不是因果，权重 0.5 是假设，待审 · 虚线圈 = 离市中心 3 / 6 / 9 km，跟着变形</p>
+      <div class="stCa"><div class="stCaH">深度分析（因果）：拉远人的不是“城市密”，而是“人不在场”</div>
+        <div class="stCaR"><b class="no">✗ 不成立</b><span>城市越密 → 越冷淡：只是相关。加上控制变量和同一住客对比后，“冷淡”的差别消失。</span></div>
+        <div class="stCaR"><b class="mid">△ 中等</b><span>越热闹 → “像家人”少一点（每千条 −2.2 条），只在纽约、洛杉矶、西雅图；上海同一批微博用户反而相反。</span></div>
+        <div class="stCaR"><b class="yes">✓ 较强</b><span>房东住在房里 → 一起吃饭聊天多（每千条 +13.9 条）。用纽约 2023、柏林 2016、爱丁堡 2023 的短租新规作自然实验。</span></div>
+        <div class="stCaR"><b class="mid">△ 中等</b><span>2016 年底六城同一批房源同时变“冷”，和“即时预订”推广同时；疫情后“房东在”少了 2–3‰，一直没回来。</span></div>
+        <div class="stCaR"><b class="mid">△ 弱到中等</b><span>Yelp 699 万条：店家改成自助后，“店主在场”少约 13%。</span></div>
+        <p class="stCaF">所以这张图只是“描述”哪里社会分钟长，不说明密度是原因。已证实的原因是房东在不在场；密的地方是不是因为自助入住更多才显得冷，在格子层面还没检验。报告：<a href="https://claude.ai/artifact/XdAvcLbJTmST6wXvpeDNmg" target="_blank" rel="noopener">社会距离的原因：因果分析</a></p></div>
       <div class="sth2">剪刀差：店铺越多的格子 <span style="color:var(--ink)">— 开车到市中心分钟</span> <span style="color:var(--far)">— 冷淡占比（游客·Airbnb）</span> <span style="color:var(--far)">┄ 本地居民</span></div>
       <div class="scgrid" id="stSc"></div>
       <div id="stInfo"></div>
