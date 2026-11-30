@@ -64,7 +64,7 @@ button:focus-visible{outline:1px solid var(--car);outline-offset:2px}
 .around{max-width:1880px;margin:0 auto;display:grid;gap:10px;grid-template-columns:minmax(0,1fr) 430px;grid-template-rows:max(620px,calc(100vh - 92px)) auto}
 .arCurve{grid-column:1/-1;display:flex;flex-direction:column}.cvWrap{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:12px;padding:8px 10px}.cvWrap svg{width:100%;height:300px;cursor:crosshair}
 .cvZones{font-family:var(--zh);font-size:12px}.cvZ{display:grid;grid-template-columns:92px minmax(0,1fr) 40px;gap:6px;align-items:center;margin:5px 0}.cvZ i{display:block;height:10px}
-.cvShots{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;padding:0 10px 8px}.cvShots figure{margin:0}.cvShots img{width:100%;display:block;border:1px solid var(--faint)}.cvShots figcaption{font-size:11px;color:var(--dim);font-family:var(--zh);margin-top:2px}
+.cvSh{grid-column:1/-1;font-size:11px;color:var(--dim);font-family:var(--zh)}.cvShots figure{cursor:pointer}.cvShots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:0 10px 8px}.cvShots figure{margin:0}.cvShots img{width:100%;display:block;border:1px solid var(--faint)}.cvShots figcaption{font-size:11px;color:var(--dim);font-family:var(--zh);margin-top:2px}
 .around[hidden],.profile[hidden]{display:none}
 .arMap{position:relative;border:1px solid var(--rule);background:#000;min-height:0}.arMap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 .arHint{position:absolute;left:12px;bottom:10px;font-size:11px;color:var(--dim);font-family:var(--zh);pointer-events:none}
@@ -1048,6 +1048,7 @@ function cvDraw(){
   segs.forEach(([a0,a1])=>{let pts=[];for(let i=a0;i<=a1;i+=5){const w=S.slice(Math.max(a0,i-15),Math.min(a1,i+15)+1).map(r=>r.d).filter(v=>v!=null).sort((a,b)=>a-b);if(w.length>=5)pts.push([X[i],y(w[w.length>>1])]);else{if(pts.length>1)h+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#f1f1ec" stroke-width="1.4"/>`;pts=[]}}
     if(pts.length>1)h+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#f1f1ec" stroke-width="1.4"/>`;
     const f=t=>new Date(t).toLocaleTimeString('zh-CN',{timeZone:'America/Toronto',hour:'2-digit',minute:'2-digit'});h+=`<text x="${X[a0]}" y="${H-6}" font-size="10" fill="#8d8d87">${f(S[a0].t)}</text><text x="${X[a1]}" y="${H-6}" font-size="10" fill="#8d8d87" text-anchor="end">${f(S[a1].t)}</text>`});
+  (D.shots||[]).forEach(x=>{let bi=-1,bd=5000;S.forEach((r,i)=>{const d=Math.abs(r.t-x.t);if(d<bd){bd=d;bi=i}});if(bi>=0)h+=`<path d="M${X[bi]-4},${m.t-12}h8l-4,7z" fill="#f1f1ec"><title>${esc(x.cap)}</title></path>`});
   h+=`<line id="cvCur" x1="0" x2="0" y1="${m.t}" y2="${H-m.b}" stroke="#f1f1ec" opacity="0"/>`;
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=h;
   svg.onclick=e=>{const r=svg.getBoundingClientRect(),px=(e.clientX-r.left)*W/r.width;let bi=0,bd=1e9;for(let i=0;i<S.length;i++){const dd=Math.abs(X[i]-px);if(dd<bd){bd=dd;bi=i}}
@@ -1059,8 +1060,10 @@ function cvDraw(){
    `<p class="stleg" style="margin-top:8px">中位距离 ${(()=>{const a=S.map(r=>r.d).filter(x=>x!=null).sort((p,q)=>p-q);return a[a.length>>1].toFixed(1)})()} m · 一秒里最多看到 ${Math.max(...S.map(r=>r.n||0))} 人 · 听到声音 ${Math.round(v/N*100)}% 的秒</p>`;
   $('cvCap').textContent=`来源：手机 app 录像离线分析（${S.length} 秒，三段视频，已去掉位置坐标）。距离 = 1.65 m × 焦距 ÷ 人框高度，未校准，误差约 ±20–30%；镜头视野约 55°，只算到眼前的人。白线 = 30 秒滑动中位数。声音用 Silero VAD 检测，${Math.round(v/N*100)}% 的秒有人说话（含你自己）；说话的那一秒，青色空心圈 = 感觉距离（把最近的人拉到 1.2 m 个人圈，没看到人也算 1.2 m，app 里的假设，待验证）。点曲线上任意一秒，上面 360° 图跳到那一刻。`;
 }
-async function cvEnter(){await cvLoad();cvDraw();cvShots()}
-function cvShots(){const L=(CV&&CV.shots)||[];$('cvShots').innerHTML=L.map(x=>`<figure><img src="${x.src}" alt="${esc(x.cap||'')}" loading="lazy"><figcaption>${esc(x.cap||'')}</figcaption></figure>`).join('')}
+async function cvEnter(){await cvLoad();if(!CV.shots){try{const r=await fetch('data/shots_2026-11-29.json');CV.shots=r.ok?await r.json():[]}catch(e){CV.shots=[]}}cvDraw();cvShots()}
+function cvShots(){const L=(CV&&CV.shots)||[];$('cvShots').innerHTML=L.length?`<div class="cvSh">视频截图 · 每个人头顶是估算距离（青 &lt;1.2 m · 橙 ≥3.6 m）· 点图跳到那一秒 · 距离由单目视频估算，被遮挡或坐着的人会偏远，最近只能测到约 0.6 m · 人脸已模糊，只放在私有 Console</div>`+L.map((x,i)=>`<figure data-k="${i}"><img src="${x.src}" alt="${esc(x.cap||'')}" loading="lazy"><figcaption>${esc(x.cap||'')}${x.q==='weak'?' <span style="color:var(--far)">· 估算偏差大</span>':''}</figcaption></figure>`).join(''):'';
+  $('cvShots').querySelectorAll('figure').forEach(f=>f.onclick=()=>cvJump(L[+f.dataset.k].t))}
+function cvJump(t){const S=CV.samples;let bi=0,bd=1e18;S.forEach((r,i)=>{const d=Math.abs(r.t-t);if(d<bd){bd=d;bi=i}});if(!AR.day||AR.day.S!==S){arLoadDay(S);document.querySelectorAll('#pageAround [data-s]').forEach(b=>b.setAttribute('aria-pressed',false));$('arReal').setAttribute('aria-pressed',true)}$('arT').value=bi;arAt(bi);$('arCv').scrollIntoView({behavior:'smooth',block:'center'})}
 $('arReal').onclick=async()=>{await cvLoad();arLoadDay(CV.samples);document.querySelectorAll('#pageAround [data-s]').forEach(b=>b.setAttribute('aria-pressed',false));$('arReal').setAttribute('aria-pressed',true)};
 
 // ---- walk-app import (local only) ----
