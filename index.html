@@ -78,7 +78,7 @@ button:focus-visible{outline:1px solid var(--car);outline-offset:2px}
 @media (max-width:1180px){.around{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}.cvWrap{grid-template-columns:minmax(0,1fr)}.arMap{aspect-ratio:1/1}}
 .p-story{display:none;right:1.2%;top:2.5%;bottom:2.5%;width:34%}
 .stage.story .p-story{display:flex}
-.stage.story .rightcol,.stage.story .hint,.stage.story .p-legend,.stage.story #pModeRow,.stage.story #bSpace,.stage.story #bCentre,.stage.story .p-loc{display:none}
+.stage.story .rightcol,.stage.story .hint,.stage.story .p-legend,.stage.story #pModeRow,.stage.story #pPsyRow,.stage.story #bSpace,.stage.story #bCentre,.stage.story .p-loc{display:none}
 .stbody{overflow:auto;flex:1;min-height:0;padding:8px 10px;font-family:var(--zh)}
 .stctl{display:flex;align-items:center;gap:8px}.stctl input{flex:1;accent-color:var(--ink)}
 .stctl2{display:flex;gap:6px;margin-top:6px}.stctl button,.stctl2 button{font-size:11.5px}
@@ -94,7 +94,7 @@ button:focus-visible{outline:1px solid var(--car);outline-offset:2px}
 .stq{font-size:12px;line-height:1.55;margin:6px 0;padding-left:8px;border-left:2px solid var(--far)}.stq.warm{border-left-color:var(--near)}.stq mark{background:none;color:var(--far);font-weight:600}.stq.warm mark{color:var(--near)}
 .p-posts{display:none;right:1.2%;top:2.5%;bottom:2.5%;width:34%}
 .stage.posts .p-posts{display:flex}
-.stage.posts .rightcol,.stage.posts .hint,.stage.posts .p-legend,.stage.posts #pModeRow{display:none}
+.stage.posts .rightcol,.stage.posts .hint,.stage.posts .p-legend,.stage.posts #pModeRow,.stage.posts #pPsyRow{display:none}
 .gsrc{display:flex;flex-wrap:wrap;gap:4px;padding:8px 10px 0}.gsrc button{font-size:11px;display:inline-flex;align-items:center;gap:5px}
 .gsrc button i{width:8px;height:8px;display:inline-block;border-radius:50%}.gsrc button[aria-pressed=false]{opacity:.38}
 .gstay{align-items:center}.stk{font-size:11px;color:var(--dim);display:inline-flex;align-items:center;gap:4px;margin-right:8px}.stk i{display:inline-block;width:9px;height:9px}.stk .st1{border:1.6px solid #fff;transform:rotate(45deg)}.stk .st2{border:1.6px dashed #fff;transform:rotate(45deg)}.stk .st3{border:1.6px solid #d0bfff}.stk .st4{border:1.6px dashed #d0bfff}
@@ -217,6 +217,7 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
     <div class="btnrow" id="pModeRow" role="group" aria-label="出行方式">
       <button id="mCar" aria-pressed="true">开车</button><button id="mWalk" aria-pressed="false">步行</button><button id="mTr" aria-pressed="false">公交（仅市中心）</button>
     </div>
+    <div class="btnrow" id="pPsyRow" role="group" aria-label="距离单位"><button id="mPsy" aria-pressed="true" title="交通分钟 × 这一片的冷淡系数">心理分钟</button><button id="mTrans" aria-pressed="false">交通分钟</button></div>
     <div class="btnrow"><button id="bSpace">还原地图</button><button id="bCentre">回到市中心</button></div>
     <div class="note" id="note"></div>
   </div>
@@ -518,8 +519,17 @@ async function compute(){
   if(mode==='tr'){T={raw:fromCells(C,3)}} else if(mode==='walk'){T={raw:walkTimes(C,origin)}}
   else if(!origin.x&&!origin.y){T={raw:fromCells(C,2)}}
   else {$('busy').style.display='block'; const G=await loadGraph(C.id); await new Promise(r=>setTimeout(r,0)); T={raw:carTimes(C,G,origin)}; $('busy').style.display='none'}
+  T.base=T.raw; if(psy){const K=await psyK();if(K){const r=new Float32Array(T.raw.length);for(let i=0;i<r.length;i++){const v=T.raw[i];r[i]=isNaN(v)?NaN:Math.min(120,v*(isNaN(K[i])?1:K[i]))}T.raw=r}}
   T.sm=smooth(C,T.raw);
 }
+// A · 心理分钟: minutes × exp(0.8·z), z = smoothed log(far share / city share) of 1 km cells, scaled to −1 warm … +1 cold (same rule as the sketch)
+let psy=true; const PSYK={};
+async function psyK(){if(PSYK[C.id]!==undefined)return PSYK[C.id];await stLoad();const S=ST&&ST[C.id];if(!S){PSYK[C.id]=null;return null}
+  const g=C.g,m=new Map();S.cells.forEach(c=>{if(c[3]+c[4]>=5)m.set(c[0]+','+c[1],Math.log(Math.max(1e-3,c[5])/S.p0))});
+  let z=new Float32Array(g.nx*g.ny).fill(NaN);C.cells.forEach(c=>{const v=m.get(Math.floor(c[0]*250/1000)+','+Math.floor(c[1]*250/1000));z[(c[1]-g.y0)*g.nx+(c[0]-g.x0)]=v==null?0:v});
+  for(let k=0;k<5;k++)z=smooth(C,z);let mx=0;for(const v of z)if(!isNaN(v))mx=Math.max(mx,Math.abs(v));mx=mx||1;
+  const K=new Float32Array(z.length);for(let i=0;i<z.length;i++)K[i]=isNaN(z[i])?NaN:Math.exp(.8*z[i]/mx);C.psyZ=z.map(v=>v/mx);PSYK[C.id]=K;return K}
+async function setPsy(on){psy=on;syncMode();$('mPsy').setAttribute('aria-pressed',on);$('mTrans').setAttribute('aria-pressed',!on);await compute();legend();if(warp>.5)animateTo(timeTarget(),1,700);else drawBase();drawHist();drawReach();setCursor(cursor.x,cursor.y)}
 async function setOrigin(x,y,doWarp=true){
   if(mode==='tr'&&(x||y)){note('公交目前只有从市中心出发的结果，已换成开车。');mode='car';syncMode()}
   origin={x,y}; await compute(); updateOriginUI(); legend();
@@ -527,7 +537,7 @@ async function setOrigin(x,y,doWarp=true){
   drawHist(); drawReach(); setCursor(cursor.x,cursor.y);
 }
 function note(t){$('note').textContent=t||''}
-function syncMode(){$('mCar').setAttribute('aria-pressed',mode==='car');$('mWalk').setAttribute('aria-pressed',mode==='walk');$('mTr').setAttribute('aria-pressed',mode==='tr');$('lModeL').textContent=MODE_ZH[mode]}
+function syncMode(){$('mCar').setAttribute('aria-pressed',mode==='car');$('mWalk').setAttribute('aria-pressed',mode==='walk');$('mTr').setAttribute('aria-pressed',mode==='tr');$('lModeL').textContent=psy?'心理分钟':MODE_ZH[mode]}
 async function setMode(m){
   note(''); mode=m; syncMode();
   if(m==='tr'&&(origin.x||origin.y)){note('公交只有从市中心出发的结果，起点回到市中心。');origin={x:0,y:0}}
@@ -541,15 +551,16 @@ function updateOriginUI(){
   $('kOrigin').textContent=`${name} · ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
 }
 function legend(){const col=mc(),A=[.44,.29,.18,.1];
-  $('legend').innerHTML=`<div style="color:var(--ink);margin-bottom:4px">${mode==='car'?'开车 · 实测校准，含 5 分钟取车停车':mode==='walk'?'步行 · 4.5 km/h，绕路 ×1.3':'公交 · 门到门（仅市中心出发）'}</div>`+
-  [0,1,2,3].map(k=>`<div><span class="sw" style="background:${col};opacity:${A[k]*1.6}"></span>${k*15}–${k*15+15} 分钟</div>`).join('')+`<div style="margin-top:5px"><span style="color:var(--far)">●</span> <span style="color:var(--near)">●</span> <span>●</span> 谈到距离的评论/微博（远/近/未判）</div>`}
+  const ps=psy&&PSYK[C.id];$('legend').innerHTML=(ps?`<div style="color:var(--ink);margin-bottom:2px">心理分钟 = ${MODE_ZH[mode]}分钟 × 冷淡系数</div><div style="margin-bottom:4px;max-width:260px">系数 0.45–2.2：这一片谈到距离的帖子里“远”的占比比全市高就 &gt;1（被推远），低就 &lt;1（拉近）。来源 ${esc(ST[C.id].src)}，相关不是因果，权重 0.8 是假设，待审。</div>`:'')+`<div style="color:var(--ink);margin-bottom:4px">${mode==='car'?'开车 · 实测校准，含 5 分钟取车停车':mode==='walk'?'步行 · 4.5 km/h，绕路 ×1.3':'公交 · 门到门（仅市中心出发）'}</div>`+
+  [0,1,2,3].map(k=>`<div><span class="sw" style="background:${col};opacity:${A[k]*1.6}"></span>${k*15}–${k*15+15} ${ps?'心理':''}分钟</div>`).join('')+`<div style="margin-top:5px"><span style="color:var(--far)">●</span> <span style="color:var(--near)">●</span> <span>●</span> 谈到距离的评论/微博（远/近/未判）</div>`}
 const fmtMin=v=>v==null||isNaN(v)?'—':v>=120?'120+ min':`${Math.round(v)} min`;
 function setCursor(x,y){
   cursor={x,y}; const c=cellAt(x,y);
   const lat=C.lat+y/111320, lng=C.lon+x/(111320*Math.cos(C.lat*Math.PI/180));
   $('lng').textContent=lng.toFixed(6); $('lat').textContent=lat.toFixed(6); $('lMode').textContent=fmtMin(rawAt(x,y));
   const atC=!origin.x&&!origin.y;
-  const rows=[['离起点',(Math.hypot(x-origin.x,y-origin.y)/1000).toFixed(2)+' km'],[MODE_ZH[mode]+'（从起点）',fmtMin(rawAt(x,y))],
+  const bAt=(()=>{if(!T||!T.base)return NaN;const g=C.g,i=Math.round(x/250)-g.x0,j=Math.round(y/250)-g.y0;return (i<0||j<0||i>=g.nx||j>=g.ny)?NaN:T.base[j*g.nx+i]})(),zc=(()=>{if(!C.psyZ||!psy)return null;const g=C.g,i=Math.round(x/250)-g.x0,j=Math.round(y/250)-g.y0;return (i<0||j<0||i>=g.nx||j>=g.ny)?null:C.psyZ[j*g.nx+i]})();
+  const rows=[['离起点',(Math.hypot(x-origin.x,y-origin.y)/1000).toFixed(2)+' km'],...(psy&&PSYK[C.id]?[['心理分钟（从起点）',fmtMin(rawAt(x,y))],[MODE_ZH[mode]+'（从起点）',fmtMin(bAt)],['冷淡系数',zc==null||isNaN(zc)?'—':'×'+Math.exp(.8*zc).toFixed(2)+(zc>.15?' 冷':zc<-.15?' 暖':'')]]:[[MODE_ZH[mode]+'（从起点）',fmtMin(rawAt(x,y))]]),
     ['开车（从市中心）',fmtMin(c&&c[2])],['公交（从市中心）',fmtMin(c&&c[3])],
     ['建筑覆盖',c&&c[6]!=null?Math.round(c[6]*100)+'%':'—'],['平均层数',c&&c[7]!=null?c[7]:'—'],['POI 数',c&&c[8]!=null?c[8]:'—'],['15 分钟步行分',c&&c[9]!=null?c[9]:'—'],
     ['到咖啡',c&&c[10]!=null?c[10]+' m':'—'],['到轨道站',c&&c[11]!=null?c[11]+' m':'—']];
@@ -576,7 +587,7 @@ mapEl.addEventListener('pointerup',e=>{const d=drag;drag=null;if(!d||d.moved||!C
   if(page==='posts'){gPick(x,y);return}
   cursor={x,y}; setOrigin(x,y,true)});
 mapEl.addEventListener('wheel',e=>{e.preventDefault();const r=mapEl.getBoundingClientRect(),px=e.clientX-r.left-W/2-offX(),py=e.clientY-r.top-Hh/2-offY();const f=Math.exp(-e.deltaY*.0015),k2=Math.max(.7,Math.min(12,view.k*f)),ff=k2/view.k;view.x=px-(px-view.x)*ff;view.y=py-(py-view.y)*ff;view.k=k2;drawBase()},{passive:false});
-$('mCar').onclick=()=>setMode('car'); $('mWalk').onclick=()=>setMode('walk'); $('mTr').onclick=()=>setMode('tr');
+$('mPsy').onclick=()=>setPsy(true); $('mTrans').onclick=()=>setPsy(false); $('mCar').onclick=()=>setMode('car'); $('mWalk').onclick=()=>setMode('walk'); $('mTr').onclick=()=>setMode('tr');
 $('bSpace').onclick=()=>animateTo(C.xy,0);
 $('bCentre').onclick=()=>{view={k:1,x:0,y:0};cursor={x:0,y:0};note('');setOrigin(0,0,warp>.5)};
 
@@ -694,7 +705,7 @@ function drawHist(){
   svg.append('path').attr('d',ln(h)).attr('fill','none').attr('stroke',mc()).attr('stroke-width',1.6);
   svg.append('g').attr('id','hm'); drawHistMarks();
   const med=(()=>{const a=[];for(const c of C.cells){const v=T.raw[(c[1]-y0)*nx+(c[0]-x0)];if(!isNaN(v))a.push([v,c[5]||0])}a.sort((p,q)=>p[0]-q[0]);const tot=a.reduce((s,p)=>s+p[1],0);let s=0;for(const p of a){s+=p[1];if(s>=tot/2)return p[0]}return NaN})();
-  $('histCap').textContent=`${MODE_ZH[mode]}从起点出发 · 人口加权中位 ${Math.round(med)} 分钟${ht&&!origin.x&&!origin.y?' · 细蓝线 = 公交':''}`;
+  $('histCap').textContent=`${MODE_ZH[mode]}从起点出发${psy&&PSYK[C.id]?'（心理分钟）':''} · 人口加权中位 ${Math.round(med)} 分钟${ht&&!origin.x&&!origin.y?' · 细蓝线 = 公交':''}`;
 }
 function drawHistMarks(){const g=d3.select('#hm');if(g.empty())return;g.selectAll('*').remove();const v=rawAt(cursor.x,cursor.y);if(isNaN(v))return;const X=d3.scaleLinear([0,120],[22,234])(Math.min(120,v));
   g.append('line').attr('x1',X).attr('x2',X).attr('y1',10).attr('y2',132).attr('stroke',COL.ink).attr('stroke-dasharray','2 2')}
@@ -1152,7 +1163,7 @@ function drawReach(){if(!T||!C)return;const {x0,y0,nx}=C.g, L=[15,30,45,60], pop
   for(const c of C.cells){const w=c[5]||0;tot+=w;const v=T.raw[(c[1]-y0)*nx+(c[0]-x0)];if(isNaN(v))continue;L.forEach((t,i)=>{if(v<=t){pop[i]+=w;area[i]+=.0625}})}
   const f=n=>n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e3?Math.round(n/1e3)+'k':Math.round(n);
   $('reach').innerHTML=L.map((t,i)=>`<div><div class="t">${t} 分钟内</div><div class="v">${f(pop[i])}</div><div class="bar"><i style="width:${tot?pop[i]/tot*100:0}%;background:${mc()}"></i></div><div class="a">${Math.round(area[i])} km² · ${tot?Math.round(pop[i]/tot*100):0}%</div></div>`).join('');
-  $('reachCap').textContent=`${MODE_ZH[mode]} · 人数 = 计算范围内 250 m 格子人口（共 ${f(tot)}）· 百分比 = 占范围总人口`}
+  $('reachCap').textContent=`${MODE_ZH[mode]}${psy&&PSYK[C.id]?' · 按心理分钟':''} · 人数 = 计算范围内 250 m 格子人口（共 ${f(tot)}）· 百分比 = 占范围总人口`}
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(CITIES.some(c=>c.id===h)&&h!==cur)select(h)});
 addEventListener('keydown',e=>{const i=CITIES.findIndex(c=>c.id===cur);if(e.key==='ArrowRight')select(CITIES[(i+1)%7].id);if(e.key==='ArrowLeft')select(CITIES[(i+6)%7].id);if(e.key==='Escape')animateTo(C.xy,0)});
 (async()=>{
