@@ -219,7 +219,7 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
       <button id="mCar" aria-pressed="true">开车</button><button id="mWalk" aria-pressed="false">步行</button><button id="mTr" aria-pressed="false">公交（仅市中心）</button>
     </div>
     <div class="btnrow" id="pPsyRow" role="group" aria-label="距离单位"><button id="mPsy" aria-pressed="true" title="交通分钟 × 这一片的冷淡系数">心理分钟</button><button id="mTrans" aria-pressed="false">交通分钟</button></div>
-    <div class="btnrow"><button id="bSpace">还原地图</button><button id="bCentre">回到市中心</button></div>
+    <div class="btnrow"><button id="bWarp">按时间扭曲</button><button id="bSpace">还原地图</button><button id="bCentre">回到市中心</button></div>
     <div class="note" id="note"></div>
   </div>
 
@@ -596,7 +596,7 @@ mapEl.addEventListener('pointerup',e=>{const d=drag;drag=null;if(!d||d.moved||!C
   cursor={x,y}; setOrigin(x,y,true)});
 mapEl.addEventListener('wheel',e=>{e.preventDefault();const r=mapEl.getBoundingClientRect(),px=e.clientX-r.left-W/2-offX(),py=e.clientY-r.top-Hh/2-offY();const f=Math.exp(-e.deltaY*.0015),k2=Math.max(.7,Math.min(12,view.k*f)),ff=k2/view.k;view.x=px-(px-view.x)*ff;view.y=py-(py-view.y)*ff;view.k=k2;drawBase()},{passive:false});
 $('mPsy').onclick=()=>setPsy(true); $('mTrans').onclick=()=>setPsy(false); $('mCar').onclick=()=>setMode('car'); $('mWalk').onclick=()=>setMode('walk'); $('mTr').onclick=()=>setMode('tr');
-$('bSpace').onclick=()=>animateTo(C.xy,0);
+$('bSpace').onclick=()=>animateTo(C.xy,0);$('bWarp').onclick=async()=>{if(!C)return;if(!T)await compute();animateTo(timeTarget(),1)};
 $('bCentre').onclick=()=>{view={k:1,x:0,y:0};cursor={x:0,y:0};note('');setOrigin(0,0,warp>.5)};
 
 // ---------- panels ----------
@@ -845,7 +845,6 @@ async function select(id){
   if(mode==='tr') {mode='car'; syncMode()}
   view={k:1,x:0,y:0}; origin={x:0,y:0}; cursor={x:0,y:0}; warp=0; disp=C.xy.slice(); PL={}; if(anim){cancelAnimationFrame(anim);anim=null}
   size(); await compute(); updateOriginUI(); legend(); drawBase(); setCursor(0,0);
-  if(psy&&page==='map'&&PSYK[id])setTimeout(()=>{if(cur===id&&page==='map'&&warp<.5)animateTo(timeTarget(),1,1200)},400);
   drawHist(); drawReach(); drawStreet(); strip();
   $('find').textContent=FIND[id]||''; if(page==='city') drawCity(); if(page==='posts') gLoad(id); if(page==='story') stEnter();
   if(location.hash.slice(1)!==id) history.replaceState(null,'','#'+id);
@@ -855,7 +854,7 @@ let page='map';
 function drawCity(){drawAlgo();drawDwell();drawFG();drawWords();drawCloud();drawSankeys();strip()}
 function showPage(pg){page=pg;$('pageMap').hidden=pg==='city'||pg==='around';$('pageCity').hidden=pg!=='city';$('pageAround').hidden=pg!=='around';$('pgAround').setAttribute('aria-pressed',pg==='around');$('pgWalk').setAttribute('aria-pressed',false);$('pageMap').classList.toggle('posts',pg==='posts');$('pageMap').classList.toggle('story',pg==='story');$('pgStory').setAttribute('aria-pressed',pg==='story');
   $('pgMap').setAttribute('aria-pressed',pg==='map');$('pgPosts').setAttribute('aria-pressed',pg==='posts');$('pgCity').setAttribute('aria-pressed',pg==='city');
-  if(pg==='around'){arEnter();return} if(!C)return; if(pg==='story'){stEnter();return} if(pg==='city') drawCity(); else {size();if(pg==='posts'){gLoad(cur)}gWarpBtn();drawBase();if(pg==='map'){drawHist();if(psy&&T&&warp<.5)animateTo(timeTarget(),1,1000)}}}
+  if(pg==='around'){arEnter();return} if(!C)return; if(pg==='story'){stEnter();return} if(pg==='city') drawCity(); else {size();if(pg==='posts'){gLoad(cur)}gWarpBtn();drawBase();if(pg==='map'){drawHist()}}}
 $('pgStory').onclick=()=>showPage('story'); $('pgAround').onclick=()=>showPage('around'); $('pgWalk').onclick=async()=>{showPage('around');$('pgAround').setAttribute('aria-pressed',false);$('pgWalk').setAttribute('aria-pressed',true);await $('arReal').onclick();{const S=AR.day.S;let i=S.findIndex(r=>(r.n||0)>=3);if(i<0)i=0;$('arT').value=i;arAt(i)}document.querySelector('.arCurve').scrollIntoView({behavior:'smooth',block:'start'})}; $('pgMap').onclick=()=>showPage('map'); $('pgPosts').onclick=()=>showPage('posts'); $('pgCity').onclick=()=>showPage('city');
 // ---- 主线 STORY：交通近、人情远 ----
 let stO={x:0,y:0}, stRaw=null, stOcity=null; let ST=null, stS=0, stC={}, stSel=null, stA=null, SD=null, stPlay=0;
@@ -962,7 +961,7 @@ function stPick(px,py){const P=stPrep();if(!P)return;const s=sc(),ox=W/2+offX()+
   let bv=-1,bvd=1e18;for(let i=0;i<SD.length/2;i++){const x=SD[2*i];if(isNaN(x))continue;const d=(ox+x*s-px)**2+(oy-SD[2*i+1]*s-py)**2;if(d<bvd){bvd=d;bv=i}}
   if(bv>=0)stSetOrigin(C.xy[2*bv],C.xy[2*bv+1])}
 async function stSetOrigin(x,y){$('busy').style.display='block';try{const G=await loadGraph(C.id);await new Promise(r=>setTimeout(r,0));stRaw=carTimes(C,G,{x,y});stO={x,y}}catch(e){stRaw=null;stO={x:0,y:0}}$('busy').style.display='none';stC[cur]=null;stSel=null;stInfo();const s1=stS>0?1:stS<0?-1:1;stS=0;await stGo(s1,1300)}
-async function stEnter(){await stLoad();stSel=null;if(stOcity!==cur){stO={x:0,y:0};stRaw=null;stC[cur]=null;stOcity=cur}view={k:1,x:0,y:0};$('stSrc').textContent=ST[cur]?ST[cur].src:'';stS=0;stSync();stScissor();stInfo();size();drawStory();setTimeout(()=>{if(page==='story'&&!stPlay)stGo(1,1600)},350)}
+async function stEnter(){await stLoad();stSel=null;if(stOcity!==cur){stO={x:0,y:0};stRaw=null;stC[cur]=null;stOcity=cur}view={k:1,x:0,y:0};$('stSrc').textContent=ST[cur]?ST[cur].src:'';stS=0;stSync();stScissor();stInfo();size();drawStory()}
 $('stT').onclick=()=>stGo(-1);$('stR').onclick=()=>stGo(0);$('stH').onclick=()=>stGo(1);$('stPlay').onclick=stPlayIt;
 $('stRange').oninput=e=>{if(stA){cancelAnimationFrame(stA);stA=null}stS=e.target.value/100;stSync();drawStory()};
 // ---- AROUND ME 360°：以人为中心的 3D 距离 ----
