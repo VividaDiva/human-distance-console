@@ -239,7 +239,7 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
       <div class="stctl" role="group" aria-label="距离类型"><button id="stT" aria-pressed="false">交通距离</button><input id="stRange" type="range" min="-100" max="100" value="0" aria-label="从交通距离到社会分钟"><button id="stH" aria-pressed="false">社会分钟</button></div>
       <div class="stctl2"><button id="stR" aria-pressed="true">真实空间</button><button id="stPlay">▶ 播放主线</button></div>
       <p class="stp" id="stMode"></p>
-      <p class="stleg"><span style="color:var(--far)">●</span> 停留+心理系数 &gt;1（被推远） <span style="color:var(--near)">●</span> &lt;1（被拉近） · 颜色越实差得越多，点越大评论越多 · 来源 Airbnb 住客评论正则判定（上海只有心理），相关不是因果，权重 0.5 是假设，待审 · 虚线圈 = 离市中心 3 / 6 / 9 km，跟着变形</p>
+      <p class="stleg"><span style="color:var(--far)">●</span> 路橙色 = 帖子说远/冷漠，这一片膨胀 <span style="color:var(--near)">●</span> 路青色 = 说近/温暖，这一片收缩 · 颜色越实差得越多，点越大评论越多 · 来源 Airbnb 住客评论正则判定（上海只有心理），相关不是因果，权重 0.5 是假设，待审 · 虚线圈 = 离市中心 3 / 6 / 9 km，跟着变形</p>
       <div class="stCa"><div class="stCaH">深度分析（因果）：拉远人的不是“城市密”，而是“人不在场”</div>
         <div class="stCaR"><b class="no">✗ 不成立</b><span>城市越密 → 越冷淡：只是相关。加上控制变量和同一住客对比后，“冷淡”的差别消失。</span></div>
         <div class="stCaR"><b class="mid">△ 中等</b><span>越热闹 → “像家人”少一点（每千条 −2.2 条），只在纽约、洛杉矶、西雅图；上海同一批微博用户反而相反。</span></div>
@@ -876,18 +876,27 @@ function stPrep(){
     const r=Math.hypot(x,y)||1;let th=Math.atan2(y,x);if(th<0)th+=2*Math.PI;const fa=th/(2*Math.PI)*NA,a0=Math.floor(fa)%NA,a1=(a0+1)%NA,ta=fa-Math.floor(fa),fk=Math.min(NR-1.001,r/dr),k0=Math.floor(fk),tk=fk-k0;
     const R0=RR[a0*NR+k0]*(1-tk)+RR[a0*NR+k0+1]*tk,R1=RR[a1*NR+k0]*(1-tk)+RR[a1*NR+k0+1]*tk,R=R0*(1-ta)+R1*ta;o[2*i]=x/r*R;o[2*i+1]=y/r*R}return o};
   const tsm=smooth(C,stRaw||fromCells(C,2)),O=stO;
-  // 方案 2 · 社会分钟 = 开车分钟 × 停留系数 × 心理系数 = t × exp(0.5·Z停留 + 0.5·Z心理), smoothed over 1 km cells
-  const SM=new Map();((S.soc&&S.soc.cells)||[]).forEach(r=>SM.set(r[0]+','+r[1],r[2]));const lk=new Map();
-  for(let gx=-15;gx<15;gx++)for(let gy=-15;gy<15;gy++){let sm=0,w=0;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const v=SM.get((gx+a)+','+(gy+b)),ww=(a?1:2)*(b?1:2)*(v===undefined?.5:1);sm+=(v||0)*ww;w+=ww}if(sm)lk.set(gx+','+gy,sm/w)}
-  const kAt=(x,y)=>{const u=x/1000-.5,v=y/1000-.5,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,g=(p,q)=>lk.get(p+','+q)||0;return Math.exp(g(i,j)*(1-a)*(1-b)+g(i+1,j)*a*(1-b)+g(i,j+1)*(1-a)*b+g(i+1,j+1)*a*b)};
-  const warpS=b=>{const n=b.length/2,o=new Float32Array(n*2);for(let i=0;i<n;i++){const x=b[2*i],y=b[2*i+1],t=tAt(tsm,x,y),dx=x-O.x,dy=y-O.y,r=Math.hypot(dx,dy)||1;
+  // 社会分钟 v2 (Vivi 2026-11-30): 停留 = 时间乘数 t × exp(0.5·Z停留)（等人真的多花时间）；
+  // 心理 = 局部膨胀/收缩：帖子说远(冷漠)的格子向外撑开（膨胀），说近(温暖)的格子向内收（收缩）
+  const socC=(S.soc&&S.soc.cells)||[],SM=new Map(),PM=new Map();socC.forEach(r=>{SM.set(r[0]+','+r[1],.5*(r[8]||0));PM.set(r[0]+','+r[1],r[9]||0)});
+  const smo=M=>{const L=new Map();for(let gx=-15;gx<15;gx++)for(let gy=-15;gy<15;gy++){let sm=0,w=0;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const v=M.get((gx+a)+','+(gy+b)),ww=(a?1:2)*(b?1:2)*(v===undefined?.5:1);sm+=(v||0)*ww;w+=ww}if(sm)L.set(gx+','+gy,sm/w)}return L};
+  const lk=smo(SM),lp=smo(PM);
+  const bil=(L,x,y)=>{const u=x/1000-.5,v=y/1000-.5,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,g=(p,q)=>L.get(p+','+q)||0;return g(i,j)*(1-a)*(1-b)+g(i+1,j)*a*(1-b)+g(i,j+1)*(1-a)*b+g(i+1,j+1)*a*b};
+  const kAt=(x,y)=>Math.exp(bil(lk,x,y)), zpAt=(x,y)=>bil(lp,x,y);
+  const rad=b=>{const n=b.length/2,o=new Float32Array(n*2);for(let i=0;i<n;i++){const x=b[2*i],y=b[2*i+1],t=tAt(tsm,x,y),dx=x-O.x,dy=y-O.y,r=Math.hypot(dx,dy)||1;
     if(isNaN(t)||isNaN(x)){o[2*i]=o[2*i+1]=NaN}else{const R=t*kAt(x,y)/60*H;o[2*i]=O.x+dx/r*R;o[2*i+1]=O.y+dy/r*R}}return o};
+  // lens centres: each 心理 cell, moved by the time warp first
+  const LZ=socC.filter(r=>Math.abs(r[9]||0)>.05),lb=new Float32Array(LZ.length*2);LZ.forEach((r,i)=>{lb[2*i]=(r[0]+.5)*1000;lb[2*i+1]=(r[1]+.5)*1000});
+  const lw=rad(lb),LA=.28,SG=1100,S2=2*SG*SG,CUT=(3*SG)**2;
+  const warpS=b=>{const o=rad(b),n=o.length/2;for(let i=0;i<n;i++){const x=o[2*i],y=o[2*i+1];if(isNaN(x))continue;let ux=0,uy=0;
+    for(let c=0;c<LZ.length;c++){const cx=lw[2*c];if(isNaN(cx))continue;const dx=x-cx,dy=y-lw[2*c+1],d2=dx*dx+dy*dy;if(d2>CUT)continue;const zz=LZ[c][9],f=(zz>0?LA:.13)*zz*Math.exp(-d2/S2);ux+=dx*f;uy+=dy*f}
+    o[2*i]=x+ux;o[2*i+1]=y+uy}return o};
   const warpT=b=>{const n=b.length/2,o=new Float32Array(n*2);for(let i=0;i<n;i++){const x=b[2*i],y=b[2*i+1],t=tAt(tsm,x,y),dx=x-O.x,dy=y-O.y,r=Math.hypot(dx,dy)||1;
     if(isNaN(t)||isNaN(x)){o[2*i]=o[2*i+1]=NaN}else{const R=t/60*H;o[2*i]=O.x+dx/r*R;o[2*i+1]=O.y+dy/r*R}}return o};
   const cb=new Float32Array(S.cells.length*2);S.cells.forEach((r,i)=>{cb[2*i]=(r[0]+.5)*1000;cb[2*i+1]=(r[1]+.5)*1000});
   const circ=[3000,6000,9000].map(R=>{const b=new Float32Array(2*181);for(let i=0;i<=180;i++){b[2*i]=O.x+Math.cos(i/90*Math.PI)*R;b[2*i+1]=O.y+Math.sin(i/90*Math.PI)*R}return {R,b,h:warpS(b),t:warpT(b)}});
   const shares=S.cells.map(r=>r[5]).sort((a,b)=>a-b);
-  return stC[cur]={S,TT:warpT(C.xy),HT:warpS(C.xy),KV:(()=>{const n=C.xy.length/2,o=new Uint8Array(n);for(let i=0;i<n;i++){const x=C.xy[2*i],y=C.xy[2*i+1];if(isNaN(x))continue;const k=kAt(x,y);o[i]=k>1.12?1:k<.89?2:0}return o})(),cb,cT:warpT(cb),cH:warpS(cb),circ,SM,cd:new Float32Array(cb.length),q90:shares[Math.floor(shares.length*.9)]||S.p0*2};
+  return stC[cur]={S,ws:warpS,rd:rad,TT:warpT(C.xy),HT:warpS(C.xy),KV:(()=>{const n=C.xy.length/2,o=new Uint8Array(n);for(let i=0;i<n;i++){const x=C.xy[2*i],y=C.xy[2*i+1];if(isNaN(x))continue;const z=zpAt(x,y);o[i]=z>.35?1:z<-.35?2:0}return o})(),cb,cT:warpT(cb),cH:warpS(cb),circ,SM,cd:new Float32Array(cb.length),q90:shares[Math.floor(shares.length*.9)]||S.p0*2};
 }
 function stLerp(base,T,Hh2,s,out){const t=Math.abs(s),B=s<0?T:Hh2;for(let i=0;i<base.length;i++){const a=base[i],b=B[i];out[i]=t===0?a:isNaN(b)?(t>.5?NaN:a):isNaN(a)?(t<.5?NaN:b):a+(b-a)*t}return out}
 function drawStory(){
@@ -922,7 +931,7 @@ function stGo(to,ms=1100){if(stA)cancelAnimationFrame(stA);const s0=stS,t0=perfo
   return new Promise(res=>{const step=n=>{const p=red?1:Math.min(1,(n-t0)/ms),e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;stS=s0+(to-s0)*e;stSync();drawStory();if(p<1)stA=requestAnimationFrame(step);else{stA=null;res()}};stA=requestAnimationFrame(step)})}
 function stSync(){const r=$('stRange');if(r)r.value=Math.round(stS*100);
   [['stT',-1],['stR',0],['stH',1]].forEach(([id,v])=>{const b=$(id);if(b)b.setAttribute('aria-pressed',Math.abs(stS-v)<.02)});
-  const m=$('stMode');if(m)m.innerHTML=stS<-.5?'<b>交通距离</b>：离市中心的远近换成开车分钟数。密的市中心被<b>压近</b>。':stS>.5?'<b style="color:var(--far)">社会分钟</b> = 开车分钟 × 停留系数 × 心理系数（每项 0.37–2.7）。等房东、没见到房东、说冷淡的越多，格子被<b>推得越远</b>；一起吃饭聊天、像家人的越多，被<b>拉回来</b>。<br><b>点地图任意位置</b>，以那里为起点重新扭曲；点彩色圆点看原话。':'<b>真实空间</b>：拖动滑杆，看同一座城在两种距离下怎么变形。'}
+  const m=$('stMode');if(m)m.innerHTML=stS<-.5?'<b>交通距离</b>：离市中心的远近换成开车分钟数。密的市中心被<b>压近</b>。':stS>.5?'<b style="color:var(--far)">社会分钟</b> = 开车分钟 × 停留系数（0.37–2.7），再按心理把每一片撑大或缩小。<b>停留</b>：等房东、没见到房东多的地方，分钟数被拉长（推远）。<b>心理</b>：帖子说远、冷漠的地方<b style="color:var(--far)">膨胀</b>撑大；说近、温暖的地方<b style="color:var(--near)">收缩</b>变小。<br><b>点地图任意位置</b>，以那里为起点重新扭曲；点彩色圆点看原话。':'<b>真实空间</b>：拖动滑杆，看同一座城在两种距离下怎么变形。'}
 async function stPlayIt(){if(stPlay)return;stPlay=1;$('stPlay').textContent='播放中…';await stGo(0,500);await stGo(-1,1500);await new Promise(r=>setTimeout(r,1300));await stGo(1,2200);stPlay=0;$('stPlay').textContent='▶ 播放主线'}
 function stScissor(){
   const order=['nyc','berlin','toronto','la','seattle','edinburgh','shanghai'], Wd=172,Hd=92,y=v=>Hd-14-(Math.log2(v)+1.2)/(1.2+2)*(Hd-28);
