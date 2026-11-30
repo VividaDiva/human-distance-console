@@ -236,11 +236,11 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
   <div class="f panel p-story" id="pStory">
     <div class="ph"><h2>交通近，人情远？<em>地图上看着像，因果分析后：城市密 ≠ 人冷淡</em></h2></div>
     <div class="stbody">
-      <div class="stctl" role="group" aria-label="距离类型"><button id="stT" aria-pressed="false">交通距离</button><input id="stRange" type="range" min="-100" max="100" value="0" aria-label="从交通距离到社会分钟"><button id="stH" aria-pressed="false">社会分钟</button></div>
+      <div class="stctl" role="group" aria-label="距离类型"><button id="stT" aria-pressed="false">交通距离</button><input id="stRange" type="range" min="-100" max="100" value="0" aria-label="从交通距离到社会距离"><button id="stH" aria-pressed="false">社会距离</button></div>
       <div class="stctl2"><button id="stR" aria-pressed="true">真实空间</button><button id="stPlay">▶ 播放主线</button></div>
       <div class="stctl2" style="align-items:center;gap:8px;font-size:12px;color:var(--dim)"><label for="stKr">力度（示意强度，未标定）</label><input id="stKr" type="range" min="0" max="200" value="100" style="flex:1;accent-color:var(--far)" aria-label="停留和心理的变形力度" class="stKr"><span id="stKv" style="color:var(--ink);min-width:3em">×1.0</span></div>
       <p class="stp" id="stMode"></p>
-      <p class="stleg"><span style="color:var(--far)">●</span> 路橙色 = 帖子说远/冷漠，这一片膨胀 <span style="color:var(--near)">●</span> 路青色 = 说近/温暖，这一片收缩 · 来源 Airbnb 住客评论正则判定（上海只有心理），相关不是因果，权重 0.5 是假设，待审 · 虚线圈 = 离市中心 3 / 6 / 9 km，跟着变形 · 社会分钟圈 = 开车分钟 × 停留系数的等时线，跟着心理膨胀/收缩一起弯：看“在第几圈”是准的，拿尺子量直线不准</p>
+      <p class="stleg"><span style="color:var(--far)">●</span> 路橙色 = 帖子说远/冷漠，这一片膨胀 <span style="color:var(--near)">●</span> 路青色 = 说近/温暖，这一片收缩 · 来源：本地人帖子（五城 Reddit 街区地名 + Google 店评，多伦多加 Yelp，上海微博），不用 Airbnb 和 Flickr；关键词判定，待审；相关不是因果 · 虚线圈 = 离市中心 3 / 6 / 9 km，跟着变形 · 分钟圈 = 开车分钟的等时线，跟着心理膨胀/收缩一起弯：看“在第几圈”是准的，拿尺子量直线不准</p>
       <div class="stCa"><div class="stCaH">深度分析（因果）：拉远人的不是“城市密”，而是“人不在场”</div>
         <div class="stCaR"><b class="no">✗ 不成立</b><span>城市越密 → 越冷淡：只是相关。加上控制变量和同一住客对比后，“冷淡”的差别消失。</span></div>
         <div class="stCaR"><b class="mid">△ 中等</b><span>越热闹 → “像家人”少一点（每千条 −2.2 条），只在纽约、洛杉矶、西雅图；上海同一批微博用户反而相反。</span></div>
@@ -248,11 +248,11 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
         <div class="stCaR"><b class="mid">△ 中等</b><span>2016 年底六城同一批房源同时变“冷”，和“即时预订”推广同时；疫情后“房东在”少了 2–3‰，一直没回来。</span></div>
         <div class="stCaR"><b class="mid">△ 弱到中等</b><span>Yelp 699 万条：店家改成自助后，“店主在场”少约 13%。</span></div>
         <p class="stCaF">所以这张图只是“描述”哪里社会分钟长，不说明密度是原因。已证实的原因是房东在不在场；密的地方是不是因为自助入住更多才显得冷，在格子层面还没检验。报告：<a href="https://claude.ai/artifact/XdAvcLbJTmST6wXvpeDNmg" target="_blank" rel="noopener">社会距离的原因：因果分析</a></p></div>
-      <div class="sth2">剪刀差：店铺越多的格子 <span style="color:var(--ink)">— 开车到市中心分钟</span> <span style="color:var(--far)">— 冷淡占比（游客·Airbnb）</span> <span style="color:var(--far)">┄ 本地居民</span></div>
-      <div class="scgrid" id="stSc"></div>
-      <div id="stInfo"></div>
+      <div class="sth2" hidden style="display:none">剪刀差：店铺越多的格子 <span style="color:var(--ink)">— 开车到市中心分钟</span> <span style="color:var(--far)">— 冷淡占比（游客·Airbnb）</span> <span style="color:var(--far)">┄ 本地居民</span></div>
+      <div class="scgrid" id="stSc" hidden style="display:none"></div>
+      <div id="stInfo" hidden style="display:none"></div>
     </div>
-    <div class="cap"><b>冷淡占比 = 说到人情的评论里，说冷淡/不受欢迎的比例</b><span>来源：<span id="stSrc"></span>。“冷淡”指 felt unwelcome / rude host / not welcoming 这类说法，“人情”还包括 felt like family / warm welcome；上海用微博里的远/近关键词。本地虚线：纽约/柏林/西雅图/爱丁堡用 Reddit 帖子（按提到的街区定位），多伦多用 Yelp 店评，冷淡占比 = 说“远”的关键词占说远或近的比例，格子 ≥20 条，每城只有 14–60 个格子，比 Airbnb 粗很多；洛杉矶没有够用的本地数据。每个 1 km 格子向全城平均收缩，评论少的格子不会被推太远。剪刀图按城内店铺数（POI）把 ≥100 条评论、≥500 人的格子三等分，线是相对“店铺少”那一档的倍数。规则判，待审。</span></div>
+    <div class="cap"><b>心理 = 本地人谈到距离的帖子里，说远/冷淡和说近/温暖的比例</b><span>来源：<span id="stSrc"></span>。每个 1 km 格子至少 10 条有方向的帖子，向全城平均收缩，帖子少的格子不会被扭太多。五城的 Reddit 帖子按提到的街区定位，每城只有 17–35 个格子，比多伦多（106）和上海（400）粗很多。力度是示意，未标定。</span></div>
   </div>
   <div class="f hint">时间地图 · 点任意一点换起点<small>离起点的远近 = 实测出行分钟（早 8 点）；心理和停留只在“主线”里</small></div>
 
@@ -914,7 +914,7 @@ function drawStory(){
     for(let li=0;li<C.tier.length;li++){if(C.tier[li]!==tier)continue;let pen=false;
       for(let i=C.lo[li];i<C.lo[li+1];i++){const x=SD[2*i];if(isNaN(x)||(cmix>0&&P.KV[i]!==bk)){pen=false;continue}const X=ox+x*s,Y=oy-SD[2*i+1]*s;pen?ctx.lineTo(X,Y):ctx.moveTo(X,Y);pen=true}}
     const c=RGB[bk].map((v,j)=>Math.round(RGB[0][j]+(v-RGB[0][j])*cmix));ctx.strokeStyle=`rgba(${c.join(',')},${ALP[tier]*(bk?1.15:1)})`;ctx.lineWidth=WID[tier]*zf;ctx.stroke()}
-  if(stS>0){ctx.globalAlpha=stS*.7;ctx.strokeStyle=COL.ink;ctx.setLineDash([2,4]);ctx.lineWidth=1;P.rings.forEach(({m,b})=>{ctx.beginPath();for(let i=0;i<b.length/2;i++){const X=ox+b[2*i]*s,Y=oy-b[2*i+1]*s;i?ctx.lineTo(X,Y):ctx.moveTo(X,Y)}ctx.stroke();const j=30;ctx.fillStyle=COL.ink;ctx.font='11px "Noto Sans SC",sans-serif';ctx.fillText(m+' 社会分钟',ox+b[2*j]*s+4,oy-b[2*j+1]*s)});ctx.setLineDash([]);ctx.globalAlpha=1}
+  if(stS>0){ctx.globalAlpha=stS*.7;ctx.strokeStyle=COL.ink;ctx.setLineDash([2,4]);ctx.lineWidth=1;P.rings.forEach(({m,b})=>{ctx.beginPath();for(let i=0;i<b.length/2;i++){const X=ox+b[2*i]*s,Y=oy-b[2*i+1]*s;i?ctx.lineTo(X,Y):ctx.moveTo(X,Y)}ctx.stroke();const j=30;ctx.fillStyle=COL.ink;ctx.font='11px "Noto Sans SC",sans-serif';ctx.fillText(m+' 分钟',ox+b[2*j]*s+4,oy-b[2*j+1]*s)});ctx.setLineDash([]);ctx.globalAlpha=1}
   ctx.font='11px "JetBrains Mono",monospace';ctx.textAlign='left';ctx.textBaseline='middle';
   // rings: real-distance circles that bend with whichever warp is on
   if(stS<.5)P.circ.forEach(c=>{const d=stLerp(c.b,c.t,c.h,stS,new Float32Array(c.b.length));ctx.strokeStyle=stS>0?COL.far:stS<0?COL.ink:COL.dim;ctx.globalAlpha=.75;ctx.lineWidth=1;ctx.setLineDash([4,4]);ctx.beginPath();let pen=false;
@@ -930,7 +930,7 @@ function stGo(to,ms=1100){if(stA)cancelAnimationFrame(stA);const s0=stS,t0=perfo
   return new Promise(res=>{const step=n=>{const p=red?1:Math.min(1,(n-t0)/ms),e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;stS=s0+(to-s0)*e;stSync();drawStory();if(p<1)stA=requestAnimationFrame(step);else{stA=null;res()}};stA=requestAnimationFrame(step)})}
 function stSync(){const r=$('stRange');if(r)r.value=Math.round(stS*100);
   [['stT',-1],['stR',0],['stH',1]].forEach(([id,v])=>{const b=$(id);if(b)b.setAttribute('aria-pressed',Math.abs(stS-v)<.02)});
-  const m=$('stMode');if(m)m.innerHTML=stS<-.5?'<b>交通距离</b>：离市中心的远近换成开车分钟数。密的市中心被<b>压近</b>。':stS>.5?'<b style="color:var(--far)">社会分钟</b> = 开车分钟 × 停留系数（0.37–2.7），再按心理把每一片撑大或缩小。<b>停留</b>：等房东、没见到房东多的地方，分钟数被拉长（推远）。<b>心理</b>：帖子说远、冷漠的地方<b style="color:var(--far)">膨胀</b>撑大；说近、温暖的地方<b style="color:var(--near)">收缩</b>变小。<br><b>点地图任意位置</b>，以那里为起点重新扭曲。':'<b>真实空间</b>：拖动滑杆，看同一座城在两种距离下怎么变形。'}
+  const m=$('stMode');if(m)m.innerHTML=stS<-.5?'<b>交通距离</b>：离市中心的远近换成开车分钟数。密的市中心被<b>压近</b>。':stS>.5?'<b style="color:var(--far)">社会距离</b> = 开车分钟，再按本地人帖子里的<b>心理</b>把每一片撑大或缩小：帖子说远、冷漠的地方<b style="color:var(--far)">膨胀</b>撑大；说近、温暖的地方<b style="color:var(--near)">收缩</b>变小。<br><b>点地图任意位置</b>，以那里为起点重新扭曲。停留在本地数据里太少（五城每城只有 0–3 条），只在城市画像里按城市比较。':'<b>真实空间</b>：拖动滑杆，看同一座城在两种距离下怎么变形。'}
 async function stPlayIt(){if(stPlay)return;stPlay=1;$('stPlay').textContent='播放中…';await stGo(0,500);await stGo(-1,1500);await new Promise(r=>setTimeout(r,1300));await stGo(1,2200);stPlay=0;$('stPlay').textContent='▶ 播放主线'}
 function stScissor(){
   const order=['nyc','berlin','toronto','la','seattle','edinburgh','shanghai'], Wd=172,Hd=92,y=v=>Hd-14-(Math.log2(v)+1.2)/(1.2+2)*(Hd-28);
@@ -965,7 +965,7 @@ function stPick(px,py){const P=stPrep();if(!P)return;const s=sc(),ox=W/2+offX()+
   let bv=-1,bvd=1e18;for(let i=0;i<SD.length/2;i++){const x=SD[2*i];if(isNaN(x))continue;const d=(ox+x*s-px)**2+(oy-SD[2*i+1]*s-py)**2;if(d<bvd){bvd=d;bv=i}}
   if(bv>=0)stSetOrigin(C.xy[2*bv],C.xy[2*bv+1])}
 async function stSetOrigin(x,y){$('busy').style.display='block';try{const G=await loadGraph(C.id);await new Promise(r=>setTimeout(r,0));stRaw=carTimes(C,G,{x,y});stO={x,y}}catch(e){stRaw=null;stO={x:0,y:0}}$('busy').style.display='none';stC[cur]=null;stSel=null;stInfo();const s1=stS>0?1:stS<0?-1:1;stS=0;await stGo(s1,1300)}
-async function stEnter(){await stLoad();stSel=null;if(stOcity!==cur){stO={x:0,y:0};stRaw=null;stC[cur]=null;stOcity=cur}view={k:1,x:0,y:0};$('stSrc').textContent=ST[cur]?ST[cur].src:'';stS=0;stSync();stScissor();stInfo();size();drawStory()}
+async function stEnter(){await stLoad();stSel=null;if(stOcity!==cur){stO={x:0,y:0};stRaw=null;stC[cur]=null;stOcity=cur}view={k:1,x:0,y:0};$('stSrc').textContent=ST[cur]&&ST[cur].soc?ST[cur].soc.src:'';stS=0;stSync();stScissor();stInfo();size();drawStory()}
 $('stKr').oninput=e=>{stK=e.target.value/100;$('stKv').textContent='×'+stK.toFixed(1);stC[cur]=null;drawStory()};
 $('stT').onclick=()=>stGo(-1);$('stR').onclick=()=>stGo(0);$('stH').onclick=()=>stGo(1);$('stPlay').onclick=stPlayIt;
 $('stRange').oninput=e=>{if(stA){cancelAnimationFrame(stA);stA=null}stS=e.target.value/100;stSync();drawStory()};
