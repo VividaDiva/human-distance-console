@@ -51,6 +51,7 @@ button:focus-visible{outline:1px solid var(--car);outline-offset:2px}
 .p-title h1{margin:0;font-size:clamp(17px,1.5vw,24px);letter-spacing:.06em;line-height:1.15}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:1px 14px;margin:8px 0 0}
 .kv dt{color:var(--dim)} .kv dd{margin:0;font-variant-numeric:tabular-nums}
+.ttl{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px}.ttl h1{margin:0}.cityRow{margin-top:0}
 .btnrow{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
 .btnrow button{font-size:11px;padding:3px 7px}
 .hint{left:1.6%;top:46%;font-family:var(--zh);font-size:13px;letter-spacing:.08em;color:var(--ink);pointer-events:none;text-shadow:0 0 6px #000,0 0 2px #000}
@@ -200,15 +201,14 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
 
 <div class="top">
   <div class="brand">HUMAN DISTANCE<small>人与人之间的距离</small></div>
-  <div class="pages" role="group" aria-label="页面"><button id="pgStory" aria-pressed="false">主线 STORY</button><button id="pgMap" aria-pressed="true">时间地图 TIME MAP</button><button id="pgPosts" aria-pressed="false">帖子地图 POSTS</button><button id="pgCity" aria-pressed="false">城市画像 CITY</button><button id="pgAround" aria-pressed="false">身边 360° AROUND</button></div>
-  <div class="btnrow" id="cityBtns" role="group" aria-label="选择城市"></div>
+  <div class="pages" role="group" aria-label="页面"><button id="pgStory" aria-pressed="false">主线 STORY</button><button id="pgMap" aria-pressed="true">时间地图 TIME MAP</button><button id="pgPosts" aria-pressed="false">帖子地图 POSTS</button><button id="pgCity" aria-pressed="false">城市画像 CITY</button><button id="pgAround" aria-pressed="false">身边 360° AROUND</button><button id="pgWalk" aria-pressed="false">走路实测 WALK</button></div>
 </div>
 
 <div class="stage" id="pageMap">
   <div class="map" id="map"><canvas id="base"></canvas><canvas id="over"></canvas><div class="busy" id="busy">计算中…</div></div>
 
   <div class="f panel p-title">
-    <h1 id="kTitle">—</h1>
+    <div class="ttl"><h1 id="kTitle">—</h1><div class="btnrow cityRow" role="group" aria-label="选择城市"></div></div>
     <dl class="kv">
       <dt>TIME</dt><dd>08:00 AM · 早高峰出发</dd>
       <dt>LOCAL</dt><dd id="kLocal">—</dd>
@@ -293,7 +293,7 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
     </div>
     <div class="cap"><b>感觉距离 = 身体距离和“这种交流对应的霍尔距离”之间取折中</b><span>圈 = Edward Hall 的四个距离：亲密 0.45 m、个人 1.2 m、社交 3.6 m、公共 7.6 m。说话、对视、触碰、视频把人拉到对应的圈，戴耳机低头看手机把人推远。公式 感觉 = 身体^(1−w) × 交流圈^w，w 由上面的滑杆控制；系数是假设，不是测量，之后可以用你走路录的数据和问卷来校准。径向是对数刻度，12 m 以外压到最外圈（远方）。</span></div>
   </div>
-  <div class="panel arCurve">
+  <div class="panel arCurve" id="walk">
     <div class="ph"><h2>CURVE 一天的人际距离曲线<em id="cvTitle">2026-11-29 · 多伦多 · 三段视频</em></h2></div>
     <div class="cvWrap"><svg id="cvSvg"></svg><div class="cvZones" id="cvZones"></div></div>
     <div class="cvShots" id="cvShots"></div>
@@ -301,7 +301,7 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
   </div>
 </div>
 <div class="profile" id="pageCity" hidden>
-  <div class="head"><h1 id="pTitle">—</h1><p id="find"></p></div>
+  <div class="head"><div class="ttl"><h1 id="pTitle">—</h1><div class="btnrow cityRow" role="group" aria-label="选择城市"></div></div><p id="find"></p></div>
   <div class="panel c-cloud">
     <div class="ph"><h2>WORD CLOUD<em id="cloudTitle">城市特色词云</em></h2>
       <div class="row" role="group" aria-label="词云类型"><button id="cDist" aria-pressed="true">特色词</button><button id="cNear" aria-pressed="false">距离词</button></div></div>
@@ -814,7 +814,7 @@ function strip(){
       <div class="l"><span>社会距离</span><b style="color:${sd>0?'var(--far)':'var(--near)'}">${sd>0?'+':''}${sd.toFixed(2)}</b></div></button>`}).join('');
   $('strip').querySelectorAll('.city').forEach(b=>b.onclick=()=>select(b.dataset.c));
 }
-function cityBtns(){$('cityBtns').innerHTML=CITIES.map(c=>`<button data-c="${c.id}" aria-pressed="${c.id===cur}">${c.ab}</button>`).join('');$('cityBtns').querySelectorAll('button').forEach(b=>b.onclick=()=>select(b.dataset.c))}
+function cityBtns(){document.querySelectorAll('.cityRow').forEach(el=>{el.innerHTML=CITIES.map(c=>`<button data-c="${c.id}" aria-pressed="${c.id===cur}">${c.ab}</button>`).join('');el.querySelectorAll('button').forEach(b=>b.onclick=()=>select(b.dataset.c))})}
 function clock(){const c=CITIES.find(x=>x.id===cur);try{$('kLocal').textContent=new Intl.DateTimeFormat('en-GB',{timeZone:c.tz,hour:'2-digit',minute:'2-digit',second:'2-digit',day:'2-digit',month:'short',year:'2-digit'}).format(new Date())}catch(e){}}
 setInterval(clock,1000);
 
@@ -833,10 +833,10 @@ async function select(id){
 let rt; addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!C)return;if(page==="map"){size();drawBase();drawHist();drawVoices()}else if(page==="posts"||page==="story"){size();drawBase()}else if(page==="around"){arDraw();cvDraw()}else drawCity()},120)});
 let page='map';
 function drawCity(){drawAlgo();drawDwell();drawFG();drawWords();drawCloud();drawSankeys();strip()}
-function showPage(pg){page=pg;$('pageMap').hidden=pg==='city'||pg==='around';$('pageCity').hidden=pg!=='city';$('pageAround').hidden=pg!=='around';$('pgAround').setAttribute('aria-pressed',pg==='around');$('pageMap').classList.toggle('posts',pg==='posts');$('pageMap').classList.toggle('story',pg==='story');$('pgStory').setAttribute('aria-pressed',pg==='story');
+function showPage(pg){page=pg;$('pageMap').hidden=pg==='city'||pg==='around';$('pageCity').hidden=pg!=='city';$('pageAround').hidden=pg!=='around';$('pgAround').setAttribute('aria-pressed',pg==='around');$('pgWalk').setAttribute('aria-pressed',false);$('pageMap').classList.toggle('posts',pg==='posts');$('pageMap').classList.toggle('story',pg==='story');$('pgStory').setAttribute('aria-pressed',pg==='story');
   $('pgMap').setAttribute('aria-pressed',pg==='map');$('pgPosts').setAttribute('aria-pressed',pg==='posts');$('pgCity').setAttribute('aria-pressed',pg==='city');
   if(pg==='around'){arEnter();return} if(!C)return; if(pg==='story'){stEnter();return} if(pg==='city') drawCity(); else {size();if(pg==='posts'){gLoad(cur)}gWarpBtn();drawBase();if(pg==='map')drawHist()}}
-$('pgStory').onclick=()=>showPage('story'); $('pgAround').onclick=()=>showPage('around'); $('pgMap').onclick=()=>showPage('map'); $('pgPosts').onclick=()=>showPage('posts'); $('pgCity').onclick=()=>showPage('city');
+$('pgStory').onclick=()=>showPage('story'); $('pgAround').onclick=()=>showPage('around'); $('pgWalk').onclick=async()=>{showPage('around');$('pgAround').setAttribute('aria-pressed',false);$('pgWalk').setAttribute('aria-pressed',true);await $('arReal').onclick();{const S=AR.day.S;let i=S.findIndex(r=>(r.n||0)>=3);if(i<0)i=0;$('arT').value=i;arAt(i)}document.querySelector('.arCurve').scrollIntoView({behavior:'smooth',block:'start'})}; $('pgMap').onclick=()=>showPage('map'); $('pgPosts').onclick=()=>showPage('posts'); $('pgCity').onclick=()=>showPage('city');
 // ---- 主线 STORY：交通近、人情远 ----
 let ST=null, stS=0, stC={}, stSel=null, stA=null, SD=null, stPlay=0;
 const STN={nyc:'纽约',berlin:'柏林',shanghai:'上海',toronto:'多伦多',la:'洛杉矶',seattle:'西雅图',edinburgh:'爱丁堡'};
