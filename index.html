@@ -579,7 +579,7 @@ function setCursor(x,y){
 let drag=null;
 mapEl.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,vx:view.x,vy:view.y,moved:false};mapEl.setPointerCapture(e.pointerId)});
 mapEl.addEventListener('pointermove',e=>{if(!C)return;const r=mapEl.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
-  if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;if(drag.moved){view.x=drag.vx+dx;view.y=drag.vy+dy;drawBase()}return}
+  if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>8)drag.moved=true;if(drag.moved){view.x=drag.vx+dx;view.y=drag.vy+dy;drawBase()}return}
   const [x,y]=toM(px,py);
   if(warp<.05) setCursor(x,y);
   else {const [OX,OY]=toPx(origin.x,origin.y), t=Math.hypot(px-OX,py-OY)/sc()/C.H*60; $('lMode').textContent=`${Math.round(t)} min（此圈）`; cursor={x,y}; drawOver()}});
@@ -951,10 +951,11 @@ function stInfo(){
    ${Q.map(q=>`<p class="stq cold">${esc(q).replace(/【(.+?)】/g,'<mark>$1</mark>')}</p>`).join('')}${Wq.map(q=>`<p class="stq warm">${esc(q).replace(/【(.+?)】/g,'<mark>$1</mark>')}</p>`).join('')}
    ${!Q.length&&!Wq.length?'<p class="stp">这个格子没有说冷淡的原话。</p>':''}`;
 }
-function stPick(px,py){const P=stPrep();if(!P)return;const s=sc(),ox=W/2+offX()+view.x,oy=Hh/2+offY()+view.y;let best=-1,bd=16;
+function stPick(px,py){const P=stPrep();if(!P)return;const s=sc(),ox=W/2+offX()+view.x,oy=Hh/2+offY()+view.y;let best=-1,bd=7;
   P.S.cells.forEach((r,i)=>{if(r[3]+r[4]<3)return;const x=P.cd[2*i];if(isNaN(x))return;const d=Math.hypot(ox+x*s-px,oy-P.cd[2*i+1]*s-py);if(d<bd){bd=d;best=i}});
-  if(best<0){let bv=-1,bvd=30;for(let i=0;i<SD.length/2;i+=2){const x=SD[2*i];if(isNaN(x))continue;const d=Math.hypot(ox+x*s-px,oy-SD[2*i+1]*s-py);if(d<bvd){bvd=d;bv=i}}if(bv>=0){stSetOrigin(C.xy[2*bv],C.xy[2*bv+1]);return}}
-  stSel=best<0?null:best;stInfo();drawStory()}
+  // every click moves the origin: nearest road vertex on screen → its real position
+  let bv=-1,bvd=1e18;for(let i=0;i<SD.length/2;i++){const x=SD[2*i];if(isNaN(x))continue;const d=(ox+x*s-px)**2+(oy-SD[2*i+1]*s-py)**2;if(d<bvd){bvd=d;bv=i}}
+  const keep=best;if(bv>=0)stSetOrigin(C.xy[2*bv],C.xy[2*bv+1]).then(()=>{if(keep>=0){stSel=keep;stInfo();drawStory()}})}
 async function stSetOrigin(x,y){$('busy').style.display='block';try{const G=await loadGraph(C.id);await new Promise(r=>setTimeout(r,0));stRaw=carTimes(C,G,{x,y});stO={x,y}}catch(e){stRaw=null;stO={x:0,y:0}}$('busy').style.display='none';stC[cur]=null;stSel=null;stInfo();const s1=stS>0?1:stS<0?-1:1;stS=0;await stGo(s1,1300)}
 async function stEnter(){await stLoad();stSel=null;if(stOcity!==cur){stO={x:0,y:0};stRaw=null;stC[cur]=null;stOcity=cur}view={k:1,x:0,y:0};$('stSrc').textContent=ST[cur]?ST[cur].src:'';stS=0;stSync();stScissor();stInfo();size();drawStory();setTimeout(()=>{if(page==='story'&&!stPlay)stGo(1,1600)},350)}
 $('stT').onclick=()=>stGo(-1);$('stR').onclick=()=>stGo(0);$('stH').onclick=()=>stGo(1);$('stPlay').onclick=stPlayIt;
