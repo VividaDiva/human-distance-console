@@ -879,7 +879,7 @@ function stPrep(){
   const cb=new Float32Array(S.cells.length*2);S.cells.forEach((r,i)=>{cb[2*i]=(r[0]+.5)*1000;cb[2*i+1]=(r[1]+.5)*1000});
   const circ=[3000,6000,9000].map(R=>{const b=new Float32Array(2*181);for(let i=0;i<=180;i++){b[2*i]=Math.cos(i/90*Math.PI)*R;b[2*i+1]=Math.sin(i/90*Math.PI)*R}return {R,b,h:warpS(b),t:warpT(b)}});
   const shares=S.cells.map(r=>r[5]).sort((a,b)=>a-b);
-  return stC[cur]={S,TT:warpT(C.xy),HT:warpS(C.xy),cb,cT:warpT(cb),cH:warpS(cb),circ,SM,cd:new Float32Array(cb.length),q90:shares[Math.floor(shares.length*.9)]||S.p0*2};
+  return stC[cur]={S,TT:warpT(C.xy),HT:warpS(C.xy),KV:(()=>{const n=C.xy.length/2,o=new Uint8Array(n);for(let i=0;i<n;i++){const x=C.xy[2*i],y=C.xy[2*i+1];if(isNaN(x))continue;const k=kAt(x,y);o[i]=k>1.12?1:k<.89?2:0}return o})(),cb,cT:warpT(cb),cH:warpS(cb),circ,SM,cd:new Float32Array(cb.length),q90:shares[Math.floor(shares.length*.9)]||S.p0*2};
 }
 function stLerp(base,T,Hh2,s,out){const t=Math.abs(s),B=s<0?T:Hh2;for(let i=0;i<base.length;i++){const a=base[i],b=B[i];out[i]=t===0?a:isNaN(b)?(t>.5?NaN:a):isNaN(a)?(t<.5?NaN:b):a+(b-a)*t}return out}
 function drawStory(){
@@ -889,13 +889,15 @@ function drawStory(){
   stLerp(C.xy,P.TT,P.HT,stS,SD);
   const s=sc(), ox=W/2+offX()+view.x, oy=Hh/2+offY()+view.y, zf=Math.min(1.6,Math.max(.8,Math.sqrt(view.k)));
   const WID=[0,1.4,.85,.5,.3], ALP=[0,.8,.55,.38,.24];
-  for(let tier=4;tier>=1;tier--){ctx.beginPath();
+  const cmix=Math.max(0,stS), RGB=[[241,241,236],[255,138,61],[34,195,176]];
+  for(let tier=4;tier>=1;tier--)for(let bk=0;bk<(cmix>0?3:1);bk++){ctx.beginPath();
     for(let li=0;li<C.tier.length;li++){if(C.tier[li]!==tier)continue;let pen=false;
-      for(let i=C.lo[li];i<C.lo[li+1];i++){const x=SD[2*i];if(isNaN(x)){pen=false;continue}const X=ox+x*s,Y=oy-SD[2*i+1]*s;pen?ctx.lineTo(X,Y):ctx.moveTo(X,Y);pen=true}}
-    ctx.strokeStyle=`rgba(241,241,236,${ALP[tier]})`;ctx.lineWidth=WID[tier]*zf;ctx.stroke()}
+      for(let i=C.lo[li];i<C.lo[li+1];i++){const x=SD[2*i];if(isNaN(x)||(cmix>0&&P.KV[i]!==bk)){pen=false;continue}const X=ox+x*s,Y=oy-SD[2*i+1]*s;pen?ctx.lineTo(X,Y):ctx.moveTo(X,Y);pen=true}}
+    const c=RGB[bk].map((v,j)=>Math.round(RGB[0][j]+(v-RGB[0][j])*cmix));ctx.strokeStyle=`rgba(${c.join(',')},${ALP[tier]*(bk?1.15:1)})`;ctx.lineWidth=WID[tier]*zf;ctx.stroke()}
+  if(stS>0){ctx.globalAlpha=stS*.7;ctx.strokeStyle=COL.ink;ctx.setLineDash([2,4]);ctx.lineWidth=1;[15,30,45,60].forEach(m=>{const R=m/60*C.H*s;ctx.beginPath();ctx.arc(ox,oy,R,0,7);ctx.stroke();ctx.fillStyle=COL.ink;ctx.font='11px "Noto Sans SC",sans-serif';ctx.fillText(m+' 社会分钟',ox+R*.71+4,oy-R*.71)});ctx.setLineDash([]);ctx.globalAlpha=1}
   ctx.font='11px "JetBrains Mono",monospace';ctx.textAlign='left';ctx.textBaseline='middle';
   // rings: real-distance circles that bend with whichever warp is on
-  P.circ.forEach(c=>{const d=stLerp(c.b,c.t,c.h,stS,new Float32Array(c.b.length));ctx.strokeStyle=stS>0?COL.far:stS<0?COL.ink:COL.dim;ctx.globalAlpha=.75;ctx.lineWidth=1;ctx.setLineDash([4,4]);ctx.beginPath();let pen=false;
+  if(stS<.5)P.circ.forEach(c=>{const d=stLerp(c.b,c.t,c.h,stS,new Float32Array(c.b.length));ctx.strokeStyle=stS>0?COL.far:stS<0?COL.ink:COL.dim;ctx.globalAlpha=.75;ctx.lineWidth=1;ctx.setLineDash([4,4]);ctx.beginPath();let pen=false;
     for(let i=0;i<d.length/2;i++){const x=d[2*i];if(isNaN(x)){pen=false;continue}const X=ox+x*s,Y=oy-d[2*i+1]*s;pen?ctx.lineTo(X,Y):ctx.moveTo(X,Y);pen=true}ctx.stroke();ctx.setLineDash([]);
     const k=23;const x=d[2*k],y=d[2*k+1];if(!isNaN(x)){ctx.fillStyle='#000';ctx.fillRect(ox+x*s+3,oy-y*s-8,36,16);ctx.fillStyle=ctx.strokeStyle;ctx.fillText(c.R/1000+' km',ox+x*s+5,oy-y*s)}ctx.globalAlpha=1});
   // cells
@@ -944,7 +946,7 @@ function stInfo(){
 function stPick(px,py){const P=stPrep();if(!P)return;const s=sc(),ox=W/2+offX()+view.x,oy=Hh/2+offY()+view.y;let best=-1,bd=16;
   P.S.cells.forEach((r,i)=>{if(r[3]+r[4]<3)return;const x=P.cd[2*i];if(isNaN(x))return;const d=Math.hypot(ox+x*s-px,oy-P.cd[2*i+1]*s-py);if(d<bd){bd=d;best=i}});
   stSel=best<0?null:best;stInfo();drawStory()}
-async function stEnter(){await stLoad();stSel=null;view={k:1,x:0,y:0};$('stSrc').textContent=ST[cur]?ST[cur].src:'';stSync();stScissor();stInfo();size();drawStory()}
+async function stEnter(){await stLoad();stSel=null;view={k:1,x:0,y:0};$('stSrc').textContent=ST[cur]?ST[cur].src:'';stS=0;stSync();stScissor();stInfo();size();drawStory();setTimeout(()=>{if(page==='story'&&!stPlay)stGo(1,1600)},350)}
 $('stT').onclick=()=>stGo(-1);$('stR').onclick=()=>stGo(0);$('stH').onclick=()=>stGo(1);$('stPlay').onclick=stPlayIt;
 $('stRange').oninput=e=>{if(stA){cancelAnimationFrame(stA);stA=null}stS=e.target.value/100;stSync();drawStory()};
 // ---- AROUND ME 360°：以人为中心的 3D 距离 ----
