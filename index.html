@@ -278,7 +278,7 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
 
 <div class="around" id="pageAround" hidden>
   <div class="arMap"><canvas id="arCv"></canvas>
-    <div class="arHint">拖动转视角 · 滚轮缩放 · 点地面加一个人 · 点人换交流方式</div></div>
+    <div class="arHint" id="arHint">拖动转视角 · 滚轮缩放 · 点地面加一个人 · 点人换交流方式</div></div>
   <div class="panel arSide">
     <div class="ph"><h2>AROUND ME 360°<em>以人为中心：四周的人离我多远</em></h2></div>
     <div class="arBody">
@@ -286,7 +286,7 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
       <div class="arRow" role="group" aria-label="场景"><button data-s="metro">地铁站台</button><button data-s="cafe">咖啡馆</button><button data-s="walk">一个人散步 + 远方视频</button><button data-s="empty">清空自己摆</button><button id="arReal">11/29 实测（多伦多）</button><button id="arImp" title="选手机 app 导出的 JSON 或 Mac 视频分析的 hd_import_*.json。只在你的浏览器里读，不上传">导入我的走路数据</button><input type="file" id="arFile" accept=".json,application/json" hidden></div>
       <div class="arDay" id="arDay" hidden><div class="stctl"><span class="arL" id="arT0">—</span><input id="arT" type="range" min="0" max="0" value="0" aria-label="时间"><span class="arL" id="arT1">—</span></div><div class="arRow"><button id="arPlay">▶ 播放这一天</button><span class="arL" id="arNow"></span></div><div id="arDaySum"></div></div>
       <div class="stctl"><span class="arL">只算身体距离</span><input id="arW" type="range" min="0" max="100" value="100" aria-label="交流的作用"><span class="arL">加上交流</span></div>
-      <div class="arRow"><button id="arFov" aria-pressed="false">只看眼前（视野 70°）</button><button id="arSpin" aria-pressed="true">自动旋转</button></div>
+      <div class="arRow"><button id="arFov" aria-pressed="false">只看眼前（视野 70°）</button><button id="arSpin" aria-pressed="true">自动旋转</button><button id="arStack" aria-pressed="false" hidden>整段叠高（按时间）</button></div>
       <div class="arSum" id="arSum"></div>
       <div class="arList" id="arList"></div>
       <div class="arLeg" id="arLeg"></div>
@@ -942,7 +942,7 @@ const ARS={
   empty:[]};
 function arPerceived(p){const t=IT[p.it],d=p.d,w=AR.w;if(t.push)return d*Math.pow(t.push,w);if(!t.zone||t.zone>=d)return d;return Math.pow(d,1-w)*Math.pow(t.zone,w)}
 const RMAX=12; function arR(d){return Math.min(1.08,Math.log(1+d/0.3)/Math.log(1+RMAX/0.3))} // 0..1 radial (log); >12 m → edge
-function arSet(name){AR.day=null;AR.dots=null;if($('arDay'))$('arDay').hidden=true;AR.people=ARS[name].map(([d,a,it])=>({d,a:a*Math.PI/180,it}));AR.sel=-1;document.querySelectorAll('#pageAround [data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===name));arPanel();arDraw()}
+function arSet(name){if($('arHint'))$('arHint').textContent='拖动转视角 · 滚轮缩放 · 点地面加一个人 · 点人换交流方式';AR.day=null;AR.dots=null;AR.stack=false;if($('arStack')){$('arStack').hidden=true;$('arStack').setAttribute('aria-pressed',false)}if($('arDay'))$('arDay').hidden=true;AR.people=ARS[name].map(([d,a,it])=>({d,a:a*Math.PI/180,it}));AR.sel=-1;document.querySelectorAll('#pageAround [data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===name));arPanel();arDraw()}
 function arProj(x,y,z,W,H){ // world: x right, y forward, z up (units: radial 0..1)
   const cy=Math.cos(AR.yaw),sy=Math.sin(AR.yaw),X=x*cy-y*sy,Y=x*sy+y*cy,cp=Math.cos(AR.pitch),sp=Math.sin(AR.pitch);
   const Yv=Y*cp-z*sp, Zv=Y*sp+z*cp, s=Math.min(W*.45,H*.5)*AR.zoom, f=3.2/(3.2+Yv*.6);
@@ -966,21 +966,24 @@ function arDraw(){
   {const [x,y]=P(0,1.12,0);ctx.fillStyle='#8d8d87';ctx.textAlign='center';ctx.fillText('前方（眼睛 / 手机看得到）',x,y);const [bx,by]=P(0,-1.14,0);ctx.fillText('身后',bx,by);ctx.textAlign='left'}
   // personal bubble dome (radius = personal zone)
   const rb=arR(1.2);ctx.strokeStyle='rgba(34,195,176,.25)';for(let e=1;e<=3;e++){const el=e/4*Math.PI/2,rr=rb*Math.cos(el),z=rb*Math.sin(el)*.8;ctx.beginPath();for(let k=0;k<=64;k++){const a=k/64*2*Math.PI,[x,y]=P(Math.sin(a)*rr,Math.cos(a)*rr,z);k?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()}
-  if(AR.day&&AR.dots){ctx.fillStyle='rgba(241,241,236,.16)';for(const [a,d] of AR.dots){const rr=arR(d),[x,y]=P(Math.sin(a)*rr,Math.cos(a)*rr,0);ctx.fillRect(x-1,y-1,2,2)}
+  if(AR.day&&AR.dots){const zs=AR.stack?.75:0;if(AR.stack){const [a0,b0]=P(0,0,0),[a1,b1]=P(0,0,zs);ctx.strokeStyle='#3a3a37';ctx.beginPath();ctx.moveTo(a0,b0);ctx.lineTo(a1,b1);ctx.stroke();ctx.fillStyle='#77776f';const tf=ms=>new Date(ms).toLocaleTimeString('zh-CN',{timeZone:'America/Toronto',hour:'2-digit',minute:'2-digit'});ctx.fillText(tf(AR.day.S[0].t),a0+6,b0+12);ctx.fillText(tf(AR.day.S[AR.day.S.length-1].t),a1+6,b1)}
+    for(const q of AR.dots){if(q[2])continue;const rr=arR(q[1]),[x,y]=P(Math.sin(q[0])*rr,Math.cos(q[0])*rr,q[3]*zs);ctx.fillStyle='rgba(241,241,236,'+(AR.stack?.22:.14)+')';ctx.fillRect(x-1,y-1,2,2)}
+    ctx.fillStyle='rgba(34,195,176,.85)';for(const q of AR.dots){if(!q[2])continue;const rr=arR(q[1]),[x,y]=P(Math.sin(q[0])*rr,Math.cos(q[0])*rr,q[3]*zs);ctx.fillRect(x-1.5,y-1.5,3,3)}
     if(AR.day.abs){const [nx,ny]=P(0,1.2,0);ctx.fillStyle='#8d8d87';ctx.textAlign='center';ctx.fillText('北',nx,ny-10);ctx.textAlign='left'}}
   // people, painter's order by depth
   const items=AR.people.map((p,i)=>{const pr=arPerceived(p),r0=arR(p.d),r1=arR(pr);return {p,i,pr,r0,r1,dep:P(Math.sin(p.a)*r1,Math.cos(p.a)*r1,0)[2]}}).sort((a,b)=>b.dep-a.dep);
   const inFov=a=>{let x=((a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;return Math.abs(x)<=fv};
+  const zb=AR.stack&&AR.day?(AR.day.S[+$('arT').value].t-AR.day.S[0].t)/Math.max(1,AR.day.S[AR.day.S.length-1].t-AR.day.S[0].t)*.75:0;
   items.forEach(({p,i,pr,r0,r1})=>{
     const vis=!AR.fov||inFov(p.a), sx=Math.sin(p.a),sy=Math.cos(p.a), h=.16;
-    const [gx,gy]=P(sx*r0,sy*r0,0),[gx2,gy2]=P(sx*r0,sy*r0,h);
+    const [gx,gy]=P(sx*r0,sy*r0,zb),[gx2,gy2]=P(sx*r0,sy*r0,zb+h);
     ctx.globalAlpha=vis?1:.12;
-    if(Math.abs(r1-r0)>.01){ctx.strokeStyle='#55554f';ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(...P(sx*r1,sy*r1,0).slice(0,2));ctx.stroke();ctx.setLineDash([]);
+    if(Math.abs(r1-r0)>.01){ctx.strokeStyle='#55554f';ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(...P(sx*r1,sy*r1,zb).slice(0,2));ctx.stroke();ctx.setLineDash([]);
       ctx.strokeStyle='#8d8d87';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx2,gy2);ctx.stroke();ctx.beginPath();ctx.arc(gx2,gy2,4,0,7);ctx.stroke()}
-    const col=pr<p.d*.95?COL.near:pr>p.d*1.05?COL.far:COL.ink, [px,py]=P(sx*r1,sy*r1,0),[px2,py2]=P(sx*r1,sy*r1,h);
+    const col=pr<p.d*.95?COL.near:pr>p.d*1.05?COL.far:COL.ink, [px,py]=P(sx*r1,sy*r1,zb),[px2,py2]=P(sx*r1,sy*r1,zb+h);
     ctx.strokeStyle=col;ctx.lineWidth=i===AR.sel?3:2;ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px2,py2);ctx.stroke();ctx.fillStyle=col;ctx.beginPath();ctx.arc(px2,py2,i===AR.sel?7:5.5,0,7);ctx.fill();
     ctx.fillStyle='#000';ctx.beginPath();ctx.ellipse(px,py,5,2,0,0,7);ctx.fill();
-    ctx.fillStyle=col;ctx.font='11px "Noto Sans SC",sans-serif';ctx.fillText(`${IT[p.it].zh} · ${arFmt(p.d)}${Math.abs(pr-p.d)/p.d>.05?' → 感觉 '+arFmt(pr):''}`,px2+8,py2-4);
+    ctx.fillStyle=col;ctx.font='11px "Noto Sans SC",sans-serif';ctx.fillText(AR.day?(p.it==='talk'?`说话中 · ${arFmt(p.d)}${Math.abs(pr-p.d)/p.d>.05?' → 感觉 '+arFmt(pr):''}`:arFmt(p.d)):`${IT[p.it].zh} · ${arFmt(p.d)}${Math.abs(pr-p.d)/p.d>.05?' → 感觉 '+arFmt(pr):''}`,px2+8,py2-4);
     p._px=px2;p._py=py2;ctx.globalAlpha=1});
   // me
   const [mx,my]=P(0,0,0),[hx,hy]=P(0,0,.2);ctx.strokeStyle=COL.ink;ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(mx,my);ctx.lineTo(hx,hy);ctx.stroke();ctx.fillStyle=COL.ink;ctx.beginPath();ctx.arc(hx,hy,7,0,7);ctx.fill();
@@ -989,15 +992,15 @@ function arDraw(){
 }
 function arFmt(d){return d>=1000000?Math.round(d/1000).toLocaleString()+' km':d>=1000?(d/1000).toFixed(1)+' km':d>=10?Math.round(d)+' m':d.toFixed(1)+' m'}
 function arPanel(){
-  const L=AR.people; $('arList').innerHTML=L.length?L.map((p,i)=>`<div class="arIt${i===AR.sel?' on':''}" data-i="${i}"><span>${Math.round(((p.a*180/Math.PI)%360+360)%360)}°</span><span>${arFmt(p.d)}</span>
-    <select data-i="${i}" aria-label="交流方式">${ITK.map(k=>`<option value="${k}"${k===p.it?' selected':''}>${IT[k].zh}</option>`).join('')}</select><b style="color:${arPerceived(p)<p.d*.95?'var(--near)':arPerceived(p)>p.d*1.05?'var(--far)':'var(--ink)'}">${arFmt(arPerceived(p))}</b><button data-x="${i}" aria-label="删除">×</button></div>`).join(''):'<p class="stp">点左边地面，在你身边放一个人。</p>';
-  $('arList').querySelectorAll('select').forEach(s=>s.onchange=()=>{L[+s.dataset.i].it=s.value;arPanel();arDraw()});
+  const L=AR.people; if(AR.day){const D=AR.day,r=D.S[+$('arT').value]||{};$('arList').innerHTML=(L.length?L.map(p=>`<div class="arIt"><span>${Math.round(((p.a*180/Math.PI)%360+360)%360)}°</span><span>${arFmt(p.d)}</span><span style="color:${p.it==='talk'?'var(--near)':'#77776f'}">${p.it==='talk'?'这一秒听到说话':'没听到说话'}</span><b style="color:${arPerceived(p)<p.d*.95?'var(--near)':'var(--ink)'}">${arFmt(arPerceived(p))}</b></div>`).join(''):`<p class="stp">这一秒镜头里没有人${r.v===1?'，但听到说话':''}。</p>`)+'<p class="stp" style="margin-top:6px">这是视频里识别到的真实数据，不能编辑。青色 = 这一秒听到有人说话（Silero 声音检测，含你自己），灰色 = 没有声音。</p>';}else{$('arList').innerHTML=L.length?L.map((p,i)=>`<div class="arIt${i===AR.sel?' on':''}" data-i="${i}"><span>${Math.round(((p.a*180/Math.PI)%360+360)%360)}°</span><span>${arFmt(p.d)}</span>
+    <select data-i="${i}" aria-label="交流方式">${ITK.map(k=>`<option value="${k}"${k===p.it?' selected':''}>${IT[k].zh}</option>`).join('')}</select><b style="color:${arPerceived(p)<p.d*.95?'var(--near)':arPerceived(p)>p.d*1.05?'var(--far)':'var(--ink)'}">${arFmt(arPerceived(p))}</b><button data-x="${i}" aria-label="删除">×</button></div>`).join(''):'<p class="stp">点左边地面，在你身边放一个人。</p>';}
+  if(!AR.day)$('arList').querySelectorAll('select').forEach(s=>s.onchange=()=>{L[+s.dataset.i].it=s.value;arPanel();arDraw()});
   $('arList').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{L.splice(+b.dataset.x,1);AR.sel=-1;arPanel();arDraw()});
   if(!L.length){$('arSum').innerHTML='';return}
   const near=L.filter(p=>p.d<=12), gm=a=>Math.exp(a.reduce((s,v)=>s+Math.log(v),0)/a.length);
   const nb=L.reduce((a,p)=>p.d<a.d?p:a), np=L.reduce((a,p)=>arPerceived(p)<arPerceived(a)?p:a), back=near.filter(p=>Math.cos(p.a)<0).length, fovN=near.filter(p=>Math.abs(Math.atan2(Math.sin(p.a),Math.cos(p.a)))<=35*Math.PI/180).length;
   $('arSum').innerHTML=`<dl class="stk2"><dt>身边 12 m 内</dt><dd>${near.length} 人 · 其中 <b>${back}</b> 人在身后，眼前视野里只有 ${fovN} 人</dd>
-   <dt>身体上最近</dt><dd>${IT[nb.it].zh} · ${arFmt(nb.d)}</dd><dt>感觉上最近</dt><dd style="color:var(--near)">${IT[np.it].zh} · ${arFmt(arPerceived(np))}${np!==nb?'（不是身体最近的那个人）':''}</dd>
+   <dt>身体上最近</dt><dd>${AR.day?(nb.it==='talk'?'说话中 · ':''):IT[nb.it].zh+' · '}${arFmt(nb.d)}</dd><dt>感觉上最近</dt><dd style="color:var(--near)">${AR.day?(np.it==='talk'?'说话中 · ':''):IT[np.it].zh+' · '}${arFmt(arPerceived(np))}${np!==nb?'（不是身体最近的那个人）':''}</dd>
    ${near.length?`<dt>平均距离（几何）</dt><dd>${arFmt(gm(near.map(p=>p.d)))} → 感觉 ${arFmt(gm(near.map(arPerceived)))}</dd>`:''}</dl>`;
 }
 function arLegend(){$('arLeg').innerHTML=`<span style="color:var(--near)">●</span> 交流后感觉更近 <span style="color:var(--far)">●</span> 感觉更远（低头看手机） <span>●</span> 没变化 · <span style="color:#8d8d87">○</span> 实际位置`}
@@ -1006,7 +1009,7 @@ function arGo(to){const w0=AR.w,t0=performance.now();const st=n=>{const p=Math.m
 (function(){const cv=$('arCv');
   cv.addEventListener('pointerdown',e=>{AR.drag={x:e.clientX,y:e.clientY,yaw:AR.yaw,pitch:AR.pitch,m:false};cv.setPointerCapture(e.pointerId)});
   cv.addEventListener('pointermove',e=>{const d=AR.drag;if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(Math.abs(dx)+Math.abs(dy)>4)d.m=true;if(d.m){AR.yaw=d.yaw+dx*.008;AR.pitch=Math.max(.12,Math.min(1.45,d.pitch+dy*.006));arDraw()}});
-  cv.addEventListener('pointerup',e=>{const d=AR.drag;AR.drag=null;if(!d||d.m)return;const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+  cv.addEventListener('pointerup',e=>{const d=AR.drag;AR.drag=null;if(!d||d.m||AR.day)return;const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
     let bi=-1,bd=14;AR.people.forEach((p,i)=>{const dd=Math.hypot((p._px||-99)-px,(p._py||-99)-py);if(dd<bd){bd=dd;bi=i}});
     if(bi>=0){const p=AR.people[bi];p.it=ITK[(ITK.indexOf(p.it)+1)%ITK.length];AR.sel=bi;arPanel();arDraw();return}
     // invert ground click: search polar grid
@@ -1016,6 +1019,7 @@ function arGo(to){const w0=AR.w,t0=performance.now();const st=n=>{const p=Math.m
   $('arW').oninput=e=>{AR.w=e.target.value/100;arPanel();arDraw()};
   $('arFov').onclick=()=>{AR.fov=!AR.fov;$('arFov').setAttribute('aria-pressed',AR.fov);arDraw()};
   $('arSpin').onclick=()=>{AR.spin=!AR.spin;$('arSpin').setAttribute('aria-pressed',AR.spin)};
+  $('arStack').onclick=()=>{AR.stack=!AR.stack;$('arStack').setAttribute('aria-pressed',AR.stack);if(AR.stack){AR.pitch=Math.min(AR.pitch,.55)}arDraw()};
   document.querySelectorAll('#pageAround [data-s]').forEach(b=>b.onclick=()=>{arSet(b.dataset.s);if(b.dataset.s!=='empty'){AR.w=0;$('arW').value=0;arGo(1)}});
   arLegend();arSet('metro');requestAnimationFrame(arTick);
 })();
@@ -1063,9 +1067,9 @@ $('arReal').onclick=async()=>{await cvLoad();arLoadDay(CV.samples);document.quer
 function arLoadDay(arr){
   const S=(Array.isArray(arr)?arr:arr.samples||arr.data||[]).filter(r=>r&&r.t!=null).sort((a,b)=>a.t-b.t); if(!S.length){alert('文件里没有找到采样');return}
   const abs=S.some(r=>r.hdg!=null), vr=S.filter(r=>r.v===1).length/S.length; AR.day={S,abs,noV:vr>.9}; AR.spin=false; $('arSpin').setAttribute('aria-pressed',false);
-  const dots=[];S.forEach(r=>(r.ppl||[]).forEach(([b,d])=>{if(d!=null&&isFinite(d))dots.push([b*Math.PI/180,d])}));
-  const step=Math.max(1,Math.ceil(dots.length/5000));AR.dots=dots.filter((_,i)=>i%step===0);
-  const t=$('arT');t.max=S.length-1;t.value=0;$('arDay').hidden=false;
+  const dots=[],t0=S[0].t,tsp=Math.max(1,S[S.length-1].t-t0);S.forEach(r=>(r.ppl||[]).forEach(([b,d])=>{if(d!=null&&isFinite(d))dots.push([b*Math.PI/180,d,r.v===1&&vr<=.9?1:0,(r.t-t0)/tsp])}));$('arStack').hidden=false;
+  const step=Math.max(1,Math.ceil(dots.length/5000));AR.dots=dots.filter((d,i)=>d[2]||i%step===0);
+  $('arHint').textContent='拖动转视角 · 滚轮缩放 · 青色 = 听到说话的那一秒 · 灰点 = 一天里所有看到的人';const t=$('arT');t.max=S.length-1;t.value=0;$('arDay').hidden=false;
   const f=ms=>new Date(ms).toLocaleTimeString('zh-CN',{timeZone:'America/Toronto',hour:'2-digit',minute:'2-digit'});$('arT0').textContent=f(S[0].t);$('arT1').textContent=f(S[S.length-1].t);
   // day summary: share of seconds with nearest person in each zone, voice seconds
   const Z=[0,0,0,0,0];let v=0,fs=0,ds=0,nn=0;S.forEach(r=>{const d=r.d;if(d==null){Z[4]++}else Z[d<.45?0:d<1.2?1:d<3.6?2:3]++;if(r.v===1)v++;if(d!=null&&r.f!=null){fs+=Math.log(Math.max(.1,r.f));ds+=Math.log(Math.max(.1,d));nn++}});
