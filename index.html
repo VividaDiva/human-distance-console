@@ -238,6 +238,7 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
     <div class="stbody">
       <div class="stctl" role="group" aria-label="距离类型"><button id="stT" aria-pressed="false">交通距离</button><input id="stRange" type="range" min="-100" max="100" value="0" aria-label="从交通距离到社会分钟"><button id="stH" aria-pressed="false">社会分钟</button></div>
       <div class="stctl2"><button id="stR" aria-pressed="true">真实空间</button><button id="stPlay">▶ 播放主线</button></div>
+      <div class="stctl2" style="align-items:center;gap:8px;font-size:12px;color:var(--dim)"><label for="stKr">力度（示意强度，未标定）</label><input id="stKr" type="range" min="0" max="200" value="100" style="flex:1;accent-color:var(--far)" aria-label="停留和心理的变形力度" class="stKr"><span id="stKv" style="color:var(--ink);min-width:3em">×1.0</span></div>
       <p class="stp" id="stMode"></p>
       <p class="stleg"><span style="color:var(--far)">●</span> 路橙色 = 帖子说远/冷漠，这一片膨胀 <span style="color:var(--near)">●</span> 路青色 = 说近/温暖，这一片收缩 · 来源 Airbnb 住客评论正则判定（上海只有心理），相关不是因果，权重 0.5 是假设，待审 · 虚线圈 = 离市中心 3 / 6 / 9 km，跟着变形 · 社会分钟圈 = 开车分钟 × 停留系数的等时线，跟着心理膨胀/收缩一起弯：看“在第几圈”是准的，拿尺子量直线不准</p>
       <div class="stCa"><div class="stCaH">深度分析（因果）：拉远人的不是“城市密”，而是“人不在场”</div>
@@ -857,7 +858,7 @@ function showPage(pg){page=pg;$('pageMap').hidden=pg==='city'||pg==='around';$('
   if(pg==='around'){arEnter();return} if(!C)return; if(pg==='story'){stEnter();return} if(pg==='city') drawCity(); else {size();if(pg==='posts'){gLoad(cur)}gWarpBtn();drawBase();if(pg==='map'){drawHist()}}}
 $('pgStory').onclick=()=>showPage('story'); $('pgAround').onclick=()=>showPage('around'); $('pgWalk').onclick=async()=>{showPage('around');$('pgAround').setAttribute('aria-pressed',false);$('pgWalk').setAttribute('aria-pressed',true);await $('arReal').onclick();{const S=AR.day.S;let i=S.findIndex(r=>(r.n||0)>=3);if(i<0)i=0;$('arT').value=i;arAt(i)}document.querySelector('.arCurve').scrollIntoView({behavior:'smooth',block:'start'})}; $('pgMap').onclick=()=>showPage('map'); $('pgPosts').onclick=()=>showPage('posts'); $('pgCity').onclick=()=>showPage('city');
 // ---- 主线 STORY：交通近、人情远 ----
-let stO={x:0,y:0}, stRaw=null, stOcity=null; let ST=null, stS=0, stC={}, stSel=null, stA=null, SD=null, stPlay=0;
+let stO={x:0,y:0}, stRaw=null, stOcity=null, stK=1; let ST=null, stS=0, stC={}, stSel=null, stA=null, SD=null, stPlay=0;
 const STN={nyc:'纽约',berlin:'柏林',shanghai:'上海',toronto:'多伦多',la:'洛杉矶',seattle:'西雅图',edinburgh:'爱丁堡'};
 async function stLoad(){if(!ST){try{ST=await (await fetch('data/story.json')).json()}catch(e){ST={}}}}
 function stPrep(){
@@ -877,7 +878,7 @@ function stPrep(){
   const tsm=smooth(C,stRaw||fromCells(C,2)),O=stO;
   // 社会分钟 v2 (Vivi 2026-11-30): 停留 = 时间乘数 t × exp(0.5·Z停留)（等人真的多花时间）；
   // 心理 = 局部膨胀/收缩：帖子说远(冷漠)的格子向外撑开（膨胀），说近(温暖)的格子向内收（收缩）
-  const socC=(S.soc&&S.soc.cells)||[],SM=new Map(),PM=new Map();socC.forEach(r=>{SM.set(r[0]+','+r[1],.5*(r[8]||0));PM.set(r[0]+','+r[1],r[9]||0)});
+  const socC=(S.soc&&S.soc.cells)||[],SM=new Map(),PM=new Map();socC.forEach(r=>{SM.set(r[0]+','+r[1],.5*stK*(r[8]||0));PM.set(r[0]+','+r[1],r[9]||0)});
   const smo=M=>{const L=new Map();for(let gx=-15;gx<15;gx++)for(let gy=-15;gy<15;gy++){let sm=0,w=0;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const v=M.get((gx+a)+','+(gy+b)),ww=(a?1:2)*(b?1:2)*(v===undefined?.5:1);sm+=(v||0)*ww;w+=ww}if(sm)L.set(gx+','+gy,sm/w)}return L};
   const lk=smo(SM),lp=smo(PM);
   const bil=(L,x,y)=>{const u=x/1000-.5,v=y/1000-.5,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,g=(p,q)=>L.get(p+','+q)||0;return g(i,j)*(1-a)*(1-b)+g(i+1,j)*a*(1-b)+g(i,j+1)*(1-a)*b+g(i+1,j+1)*a*b};
@@ -886,9 +887,9 @@ function stPrep(){
     if(isNaN(t)||isNaN(x)){o[2*i]=o[2*i+1]=NaN}else{const R=t*kAt(x,y)/60*H;o[2*i]=O.x+dx/r*R;o[2*i+1]=O.y+dy/r*R}}return o};
   // lens centres: each 心理 cell, moved by the time warp first
   const LZ=socC.filter(r=>Math.abs(r[9]||0)>.05),lb=new Float32Array(LZ.length*2);LZ.forEach((r,i)=>{lb[2*i]=(r[0]+.5)*1000;lb[2*i+1]=(r[1]+.5)*1000});
-  const lw=rad(lb),LA=.28,SG=1100,S2=2*SG*SG,CUT=(3*SG)**2;
+  const lw=rad(lb),LA=.28*stK,SG=1100,S2=2*SG*SG,CUT=(3*SG)**2;
   const lens=o=>{const n=o.length/2;for(let i=0;i<n;i++){const x=o[2*i],y=o[2*i+1];if(isNaN(x))continue;let ux=0,uy=0;
-    for(let c=0;c<LZ.length;c++){const cx=lw[2*c];if(isNaN(cx))continue;const dx=x-cx,dy=y-lw[2*c+1],d2=dx*dx+dy*dy;if(d2>CUT)continue;const zz=LZ[c][9],f=(zz>0?LA:.13)*zz*Math.exp(-d2/S2);ux+=dx*f;uy+=dy*f}
+    for(let c=0;c<LZ.length;c++){const cx=lw[2*c];if(isNaN(cx))continue;const dx=x-cx,dy=y-lw[2*c+1],d2=dx*dx+dy*dy;if(d2>CUT)continue;const zz=LZ[c][9],f=(zz>0?LA:.13*stK)*zz*Math.exp(-d2/S2);ux+=dx*f;uy+=dy*f}
     o[2*i]=x+ux;o[2*i+1]=y+uy}return o};
   const warpS=b=>lens(rad(b));
   // 社会分钟圈 = 真等时线：停留调整后的分钟 = m 的点集（时间扭曲后是圆），再跟着心理膨胀/收缩一起变形
@@ -965,6 +966,7 @@ function stPick(px,py){const P=stPrep();if(!P)return;const s=sc(),ox=W/2+offX()+
   if(bv>=0)stSetOrigin(C.xy[2*bv],C.xy[2*bv+1])}
 async function stSetOrigin(x,y){$('busy').style.display='block';try{const G=await loadGraph(C.id);await new Promise(r=>setTimeout(r,0));stRaw=carTimes(C,G,{x,y});stO={x,y}}catch(e){stRaw=null;stO={x:0,y:0}}$('busy').style.display='none';stC[cur]=null;stSel=null;stInfo();const s1=stS>0?1:stS<0?-1:1;stS=0;await stGo(s1,1300)}
 async function stEnter(){await stLoad();stSel=null;if(stOcity!==cur){stO={x:0,y:0};stRaw=null;stC[cur]=null;stOcity=cur}view={k:1,x:0,y:0};$('stSrc').textContent=ST[cur]?ST[cur].src:'';stS=0;stSync();stScissor();stInfo();size();drawStory()}
+$('stKr').oninput=e=>{stK=e.target.value/100;$('stKv').textContent='×'+stK.toFixed(1);stC[cur]=null;drawStory()};
 $('stT').onclick=()=>stGo(-1);$('stR').onclick=()=>stGo(0);$('stH').onclick=()=>stGo(1);$('stPlay').onclick=stPlayIt;
 $('stRange').oninput=e=>{if(stA){cancelAnimationFrame(stA);stA=null}stS=e.target.value/100;stSync();drawStory()};
 // ---- AROUND ME 360°：以人为中心的 3D 距离 ----
