@@ -850,7 +850,7 @@ function showPage(pg){page=pg;$('pageMap').hidden=pg==='city'||pg==='around';$('
   if(pg==='around'){arEnter();return} if(!C)return; if(pg==='story'){stEnter();return} if(pg==='city') drawCity(); else {size();if(pg==='posts'){gLoad(cur)}gWarpBtn();drawBase();if(pg==='map'){drawHist();if(psy&&T&&warp<.5)animateTo(timeTarget(),1,1000)}}}
 $('pgStory').onclick=()=>showPage('story'); $('pgAround').onclick=()=>showPage('around'); $('pgWalk').onclick=async()=>{showPage('around');$('pgAround').setAttribute('aria-pressed',false);$('pgWalk').setAttribute('aria-pressed',true);await $('arReal').onclick();{const S=AR.day.S;let i=S.findIndex(r=>(r.n||0)>=3);if(i<0)i=0;$('arT').value=i;arAt(i)}document.querySelector('.arCurve').scrollIntoView({behavior:'smooth',block:'start'})}; $('pgMap').onclick=()=>showPage('map'); $('pgPosts').onclick=()=>showPage('posts'); $('pgCity').onclick=()=>showPage('city');
 // ---- 主线 STORY：交通近、人情远 ----
-let ST=null, stS=0, stC={}, stSel=null, stA=null, SD=null, stPlay=0;
+let stO={x:0,y:0}, stRaw=null, stOcity=null; let ST=null, stS=0, stC={}, stSel=null, stA=null, SD=null, stPlay=0;
 const STN={nyc:'纽约',berlin:'柏林',shanghai:'上海',toronto:'多伦多',la:'洛杉矶',seattle:'西雅图',edinburgh:'爱丁堡'};
 async function stLoad(){if(!ST){try{ST=await (await fetch('data/story.json')).json()}catch(e){ST={}}}}
 function stPrep(){
@@ -867,17 +867,17 @@ function stPrep(){
   const warpH=b=>{const n=b.length/2,o=new Float32Array(n*2);for(let i=0;i<n;i++){const x=b[2*i],y=b[2*i+1];if(isNaN(x)){o[2*i]=o[2*i+1]=NaN;continue}
     const r=Math.hypot(x,y)||1;let th=Math.atan2(y,x);if(th<0)th+=2*Math.PI;const fa=th/(2*Math.PI)*NA,a0=Math.floor(fa)%NA,a1=(a0+1)%NA,ta=fa-Math.floor(fa),fk=Math.min(NR-1.001,r/dr),k0=Math.floor(fk),tk=fk-k0;
     const R0=RR[a0*NR+k0]*(1-tk)+RR[a0*NR+k0+1]*tk,R1=RR[a1*NR+k0]*(1-tk)+RR[a1*NR+k0+1]*tk,R=R0*(1-ta)+R1*ta;o[2*i]=x/r*R;o[2*i+1]=y/r*R}return o};
-  const tsm=smooth(C,fromCells(C,2));
+  const tsm=smooth(C,stRaw||fromCells(C,2)),O=stO;
   // 方案 2 · 社会分钟 = 开车分钟 × 停留系数 × 心理系数 = t × exp(0.5·Z停留 + 0.5·Z心理), smoothed over 1 km cells
   const SM=new Map();((S.soc&&S.soc.cells)||[]).forEach(r=>SM.set(r[0]+','+r[1],r[2]));const lk=new Map();
   for(let gx=-15;gx<15;gx++)for(let gy=-15;gy<15;gy++){let sm=0,w=0;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const v=SM.get((gx+a)+','+(gy+b)),ww=(a?1:2)*(b?1:2)*(v===undefined?.5:1);sm+=(v||0)*ww;w+=ww}if(sm)lk.set(gx+','+gy,sm/w)}
   const kAt=(x,y)=>{const u=x/1000-.5,v=y/1000-.5,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,g=(p,q)=>lk.get(p+','+q)||0;return Math.exp(g(i,j)*(1-a)*(1-b)+g(i+1,j)*a*(1-b)+g(i,j+1)*(1-a)*b+g(i+1,j+1)*a*b)};
-  const warpS=b=>{const n=b.length/2,o=new Float32Array(n*2);for(let i=0;i<n;i++){const x=b[2*i],y=b[2*i+1],t=tAt(tsm,x,y),r=Math.hypot(x,y)||1;
-    if(isNaN(t)||isNaN(x)){o[2*i]=o[2*i+1]=NaN}else{const R=t*kAt(x,y)/60*H;o[2*i]=x/r*R;o[2*i+1]=y/r*R}}return o};
-  const warpT=b=>{const n=b.length/2,o=new Float32Array(n*2);for(let i=0;i<n;i++){const x=b[2*i],y=b[2*i+1],t=tAt(tsm,x,y),r=Math.hypot(x,y)||1;
-    if(isNaN(t)||isNaN(x)){o[2*i]=o[2*i+1]=NaN}else{const R=t/60*H;o[2*i]=x/r*R;o[2*i+1]=y/r*R}}return o};
+  const warpS=b=>{const n=b.length/2,o=new Float32Array(n*2);for(let i=0;i<n;i++){const x=b[2*i],y=b[2*i+1],t=tAt(tsm,x,y),dx=x-O.x,dy=y-O.y,r=Math.hypot(dx,dy)||1;
+    if(isNaN(t)||isNaN(x)){o[2*i]=o[2*i+1]=NaN}else{const R=t*kAt(x,y)/60*H;o[2*i]=O.x+dx/r*R;o[2*i+1]=O.y+dy/r*R}}return o};
+  const warpT=b=>{const n=b.length/2,o=new Float32Array(n*2);for(let i=0;i<n;i++){const x=b[2*i],y=b[2*i+1],t=tAt(tsm,x,y),dx=x-O.x,dy=y-O.y,r=Math.hypot(dx,dy)||1;
+    if(isNaN(t)||isNaN(x)){o[2*i]=o[2*i+1]=NaN}else{const R=t/60*H;o[2*i]=O.x+dx/r*R;o[2*i+1]=O.y+dy/r*R}}return o};
   const cb=new Float32Array(S.cells.length*2);S.cells.forEach((r,i)=>{cb[2*i]=(r[0]+.5)*1000;cb[2*i+1]=(r[1]+.5)*1000});
-  const circ=[3000,6000,9000].map(R=>{const b=new Float32Array(2*181);for(let i=0;i<=180;i++){b[2*i]=Math.cos(i/90*Math.PI)*R;b[2*i+1]=Math.sin(i/90*Math.PI)*R}return {R,b,h:warpS(b),t:warpT(b)}});
+  const circ=[3000,6000,9000].map(R=>{const b=new Float32Array(2*181);for(let i=0;i<=180;i++){b[2*i]=O.x+Math.cos(i/90*Math.PI)*R;b[2*i+1]=O.y+Math.sin(i/90*Math.PI)*R}return {R,b,h:warpS(b),t:warpT(b)}});
   const shares=S.cells.map(r=>r[5]).sort((a,b)=>a-b);
   return stC[cur]={S,TT:warpT(C.xy),HT:warpS(C.xy),KV:(()=>{const n=C.xy.length/2,o=new Uint8Array(n);for(let i=0;i<n;i++){const x=C.xy[2*i],y=C.xy[2*i+1];if(isNaN(x))continue;const k=kAt(x,y);o[i]=k>1.12?1:k<.89?2:0}return o})(),cb,cT:warpT(cb),cH:warpS(cb),circ,SM,cd:new Float32Array(cb.length),q90:shares[Math.floor(shares.length*.9)]||S.p0*2};
 }
@@ -894,7 +894,7 @@ function drawStory(){
     for(let li=0;li<C.tier.length;li++){if(C.tier[li]!==tier)continue;let pen=false;
       for(let i=C.lo[li];i<C.lo[li+1];i++){const x=SD[2*i];if(isNaN(x)||(cmix>0&&P.KV[i]!==bk)){pen=false;continue}const X=ox+x*s,Y=oy-SD[2*i+1]*s;pen?ctx.lineTo(X,Y):ctx.moveTo(X,Y);pen=true}}
     const c=RGB[bk].map((v,j)=>Math.round(RGB[0][j]+(v-RGB[0][j])*cmix));ctx.strokeStyle=`rgba(${c.join(',')},${ALP[tier]*(bk?1.15:1)})`;ctx.lineWidth=WID[tier]*zf;ctx.stroke()}
-  if(stS>0){ctx.globalAlpha=stS*.7;ctx.strokeStyle=COL.ink;ctx.setLineDash([2,4]);ctx.lineWidth=1;[15,30,45,60].forEach(m=>{const R=m/60*C.H*s;ctx.beginPath();ctx.arc(ox,oy,R,0,7);ctx.stroke();ctx.fillStyle=COL.ink;ctx.font='11px "Noto Sans SC",sans-serif';ctx.fillText(m+' 社会分钟',ox+R*.71+4,oy-R*.71)});ctx.setLineDash([]);ctx.globalAlpha=1}
+  if(stS>0){ctx.globalAlpha=stS*.7;ctx.strokeStyle=COL.ink;ctx.setLineDash([2,4]);ctx.lineWidth=1;[15,30,45,60].forEach(m=>{const R=m/60*C.H*s,cx0=ox+stO.x*s,cy0=oy-stO.y*s;ctx.beginPath();ctx.arc(cx0,cy0,R,0,7);ctx.stroke();ctx.fillStyle=COL.ink;ctx.font='11px "Noto Sans SC",sans-serif';ctx.fillText(m+' 社会分钟',cx0+R*.71+4,cy0-R*.71)});ctx.setLineDash([]);ctx.globalAlpha=1}
   ctx.font='11px "JetBrains Mono",monospace';ctx.textAlign='left';ctx.textBaseline='middle';
   // rings: real-distance circles that bend with whichever warp is on
   if(stS<.5)P.circ.forEach(c=>{const d=stLerp(c.b,c.t,c.h,stS,new Float32Array(c.b.length));ctx.strokeStyle=stS>0?COL.far:stS<0?COL.ink:COL.dim;ctx.globalAlpha=.75;ctx.lineWidth=1;ctx.setLineDash([4,4]);ctx.beginPath();let pen=false;
@@ -907,14 +907,14 @@ function drawStory(){
     ctx.globalAlpha=.25+.65*k;ctx.fillStyle=cold?COL.far:COL.near;ctx.beginPath();ctx.arc(X,Y,rad,0,7);ctx.fill()});
   ctx.globalAlpha=1;
   if(stSel!=null){const x=cd[2*stSel];if(!isNaN(x)){ctx.strokeStyle=COL.ink;ctx.lineWidth=1.4;ctx.strokeRect(ox+x*s-9,oy-cd[2*stSel+1]*s-9,18,18)}}
-  const [cx,cy]=[ox,oy];ctx.fillStyle=COL.ink;ctx.beginPath();ctx.arc(cx,cy,3.5,0,7);ctx.fill();
+  const [cx,cy]=[ox+stO.x*s,oy-stO.y*s];ctx.fillStyle=COL.ink;ctx.beginPath();ctx.arc(cx,cy,4.5,0,7);ctx.fill();ctx.strokeStyle=COL.ink;ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(cx,cy,9,0,7);ctx.stroke();if(stO.x||stO.y){ctx.fillStyle=COL.ink;ctx.font='11px "Noto Sans SC",sans-serif';ctx.fillText('起点',cx+12,cy-10)}
   drawOver();
 }
 function stGo(to,ms=1100){if(stA)cancelAnimationFrame(stA);const s0=stS,t0=performance.now(),red=matchMedia('(prefers-reduced-motion: reduce)').matches;
   return new Promise(res=>{const step=n=>{const p=red?1:Math.min(1,(n-t0)/ms),e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;stS=s0+(to-s0)*e;stSync();drawStory();if(p<1)stA=requestAnimationFrame(step);else{stA=null;res()}};stA=requestAnimationFrame(step)})}
 function stSync(){const r=$('stRange');if(r)r.value=Math.round(stS*100);
   [['stT',-1],['stR',0],['stH',1]].forEach(([id,v])=>{const b=$(id);if(b)b.setAttribute('aria-pressed',Math.abs(stS-v)<.02)});
-  const m=$('stMode');if(m)m.innerHTML=stS<-.5?'<b>交通距离</b>：离市中心的远近换成开车分钟数。密的市中心被<b>压近</b>。':stS>.5?'<b style="color:var(--far)">社会分钟</b> = 开车分钟 × 停留系数 × 心理系数（每项 0.37–2.7）。等房东、没见到房东、说冷淡的越多，格子被<b>推得越远</b>；一起吃饭聊天、像家人的越多，被<b>拉回来</b>。':'<b>真实空间</b>：拖动滑杆，看同一座城在两种距离下怎么变形。'}
+  const m=$('stMode');if(m)m.innerHTML=stS<-.5?'<b>交通距离</b>：离市中心的远近换成开车分钟数。密的市中心被<b>压近</b>。':stS>.5?'<b style="color:var(--far)">社会分钟</b> = 开车分钟 × 停留系数 × 心理系数（每项 0.37–2.7）。等房东、没见到房东、说冷淡的越多，格子被<b>推得越远</b>；一起吃饭聊天、像家人的越多，被<b>拉回来</b>。<br><b>点地图任意位置</b>，以那里为起点重新扭曲；点彩色圆点看原话。':'<b>真实空间</b>：拖动滑杆，看同一座城在两种距离下怎么变形。'}
 async function stPlayIt(){if(stPlay)return;stPlay=1;$('stPlay').textContent='播放中…';await stGo(0,500);await stGo(-1,1500);await new Promise(r=>setTimeout(r,1300));await stGo(1,2200);stPlay=0;$('stPlay').textContent='▶ 播放主线'}
 function stScissor(){
   const order=['nyc','berlin','toronto','la','seattle','edinburgh','shanghai'], Wd=172,Hd=92,y=v=>Hd-14-(Math.log2(v)+1.2)/(1.2+2)*(Hd-28);
@@ -945,8 +945,10 @@ function stInfo(){
 }
 function stPick(px,py){const P=stPrep();if(!P)return;const s=sc(),ox=W/2+offX()+view.x,oy=Hh/2+offY()+view.y;let best=-1,bd=16;
   P.S.cells.forEach((r,i)=>{if(r[3]+r[4]<3)return;const x=P.cd[2*i];if(isNaN(x))return;const d=Math.hypot(ox+x*s-px,oy-P.cd[2*i+1]*s-py);if(d<bd){bd=d;best=i}});
+  if(best<0){let bv=-1,bvd=30;for(let i=0;i<SD.length/2;i+=2){const x=SD[2*i];if(isNaN(x))continue;const d=Math.hypot(ox+x*s-px,oy-SD[2*i+1]*s-py);if(d<bvd){bvd=d;bv=i}}if(bv>=0){stSetOrigin(C.xy[2*bv],C.xy[2*bv+1]);return}}
   stSel=best<0?null:best;stInfo();drawStory()}
-async function stEnter(){await stLoad();stSel=null;view={k:1,x:0,y:0};$('stSrc').textContent=ST[cur]?ST[cur].src:'';stS=0;stSync();stScissor();stInfo();size();drawStory();setTimeout(()=>{if(page==='story'&&!stPlay)stGo(1,1600)},350)}
+async function stSetOrigin(x,y){$('busy').style.display='block';try{const G=await loadGraph(C.id);await new Promise(r=>setTimeout(r,0));stRaw=carTimes(C,G,{x,y});stO={x,y}}catch(e){stRaw=null;stO={x:0,y:0}}$('busy').style.display='none';stC[cur]=null;stSel=null;stInfo();const s1=stS>0?1:stS<0?-1:1;stS=0;await stGo(s1,1300)}
+async function stEnter(){await stLoad();stSel=null;if(stOcity!==cur){stO={x:0,y:0};stRaw=null;stC[cur]=null;stOcity=cur}view={k:1,x:0,y:0};$('stSrc').textContent=ST[cur]?ST[cur].src:'';stS=0;stSync();stScissor();stInfo();size();drawStory();setTimeout(()=>{if(page==='story'&&!stPlay)stGo(1,1600)},350)}
 $('stT').onclick=()=>stGo(-1);$('stR').onclick=()=>stGo(0);$('stH').onclick=()=>stGo(1);$('stPlay').onclick=stPlayIt;
 $('stRange').oninput=e=>{if(stA){cancelAnimationFrame(stA);stA=null}stS=e.target.value/100;stSync();drawStory()};
 // ---- AROUND ME 360°：以人为中心的 3D 距离 ----
