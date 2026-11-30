@@ -235,10 +235,10 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
   <div class="f panel p-story" id="pStory">
     <div class="ph"><h2>交通近，人情远<em>城市越密，交通距离越短，心理距离越长</em></h2></div>
     <div class="stbody">
-      <div class="stctl" role="group" aria-label="距离类型"><button id="stT" aria-pressed="false">交通距离</button><input id="stRange" type="range" min="-100" max="100" value="0" aria-label="从交通距离到人情距离"><button id="stH" aria-pressed="false">人情距离</button></div>
+      <div class="stctl" role="group" aria-label="距离类型"><button id="stT" aria-pressed="false">交通距离</button><input id="stRange" type="range" min="-100" max="100" value="0" aria-label="从交通距离到社会分钟"><button id="stH" aria-pressed="false">社会分钟</button></div>
       <div class="stctl2"><button id="stR" aria-pressed="true">真实空间</button><button id="stPlay">▶ 播放主线</button></div>
       <p class="stp" id="stMode"></p>
-      <p class="stleg"><span style="color:var(--far)">●</span> 冷淡占比高于全城 <span style="color:var(--near)">●</span> 低于全城 · 颜色越实差得越多，点越大评论越多 · 虚线圈 = 离市中心 3 / 6 / 9 km，跟着变形</p>
+      <p class="stleg"><span style="color:var(--far)">●</span> 停留+心理系数 &gt;1（被推远） <span style="color:var(--near)">●</span> &lt;1（被拉近） · 颜色越实差得越多，点越大评论越多 · 来源 Airbnb 住客评论正则判定（上海只有心理），相关不是因果，权重 0.5 是假设，待审 · 虚线圈 = 离市中心 3 / 6 / 9 km，跟着变形</p>
       <div class="sth2">剪刀差：店铺越多的格子 <span style="color:var(--ink)">— 开车到市中心分钟</span> <span style="color:var(--far)">— 冷淡占比（游客·Airbnb）</span> <span style="color:var(--far)">┄ 本地居民</span></div>
       <div class="scgrid" id="stSc"></div>
       <div id="stInfo"></div>
@@ -868,12 +868,18 @@ function stPrep(){
     const r=Math.hypot(x,y)||1;let th=Math.atan2(y,x);if(th<0)th+=2*Math.PI;const fa=th/(2*Math.PI)*NA,a0=Math.floor(fa)%NA,a1=(a0+1)%NA,ta=fa-Math.floor(fa),fk=Math.min(NR-1.001,r/dr),k0=Math.floor(fk),tk=fk-k0;
     const R0=RR[a0*NR+k0]*(1-tk)+RR[a0*NR+k0+1]*tk,R1=RR[a1*NR+k0]*(1-tk)+RR[a1*NR+k0+1]*tk,R=R0*(1-ta)+R1*ta;o[2*i]=x/r*R;o[2*i+1]=y/r*R}return o};
   const tsm=smooth(C,fromCells(C,2));
+  // 方案 2 · 社会分钟 = 开车分钟 × 停留系数 × 心理系数 = t × exp(0.5·Z停留 + 0.5·Z心理), smoothed over 1 km cells
+  const SM=new Map();((S.soc&&S.soc.cells)||[]).forEach(r=>SM.set(r[0]+','+r[1],r[2]));const lk=new Map();
+  for(let gx=-15;gx<15;gx++)for(let gy=-15;gy<15;gy++){let sm=0,w=0;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const v=SM.get((gx+a)+','+(gy+b)),ww=(a?1:2)*(b?1:2)*(v===undefined?.5:1);sm+=(v||0)*ww;w+=ww}if(sm)lk.set(gx+','+gy,sm/w)}
+  const kAt=(x,y)=>{const u=x/1000-.5,v=y/1000-.5,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,g=(p,q)=>lk.get(p+','+q)||0;return Math.exp(g(i,j)*(1-a)*(1-b)+g(i+1,j)*a*(1-b)+g(i,j+1)*(1-a)*b+g(i+1,j+1)*a*b)};
+  const warpS=b=>{const n=b.length/2,o=new Float32Array(n*2);for(let i=0;i<n;i++){const x=b[2*i],y=b[2*i+1],t=tAt(tsm,x,y),r=Math.hypot(x,y)||1;
+    if(isNaN(t)||isNaN(x)){o[2*i]=o[2*i+1]=NaN}else{const R=t*kAt(x,y)/60*H;o[2*i]=x/r*R;o[2*i+1]=y/r*R}}return o};
   const warpT=b=>{const n=b.length/2,o=new Float32Array(n*2);for(let i=0;i<n;i++){const x=b[2*i],y=b[2*i+1],t=tAt(tsm,x,y),r=Math.hypot(x,y)||1;
     if(isNaN(t)||isNaN(x)){o[2*i]=o[2*i+1]=NaN}else{const R=t/60*H;o[2*i]=x/r*R;o[2*i+1]=y/r*R}}return o};
   const cb=new Float32Array(S.cells.length*2);S.cells.forEach((r,i)=>{cb[2*i]=(r[0]+.5)*1000;cb[2*i+1]=(r[1]+.5)*1000});
-  const circ=[3000,6000,9000].map(R=>{const b=new Float32Array(2*181);for(let i=0;i<=180;i++){b[2*i]=Math.cos(i/90*Math.PI)*R;b[2*i+1]=Math.sin(i/90*Math.PI)*R}return {R,b,h:warpH(b),t:warpT(b)}});
+  const circ=[3000,6000,9000].map(R=>{const b=new Float32Array(2*181);for(let i=0;i<=180;i++){b[2*i]=Math.cos(i/90*Math.PI)*R;b[2*i+1]=Math.sin(i/90*Math.PI)*R}return {R,b,h:warpS(b),t:warpT(b)}});
   const shares=S.cells.map(r=>r[5]).sort((a,b)=>a-b);
-  return stC[cur]={S,TT:warpT(C.xy),HT:warpH(C.xy),cb,cT:warpT(cb),cH:warpH(cb),circ,cd:new Float32Array(cb.length),q90:shares[Math.floor(shares.length*.9)]||S.p0*2};
+  return stC[cur]={S,TT:warpT(C.xy),HT:warpS(C.xy),cb,cT:warpT(cb),cH:warpS(cb),circ,SM,cd:new Float32Array(cb.length),q90:shares[Math.floor(shares.length*.9)]||S.p0*2};
 }
 function stLerp(base,T,Hh2,s,out){const t=Math.abs(s),B=s<0?T:Hh2;for(let i=0;i<base.length;i++){const a=base[i],b=B[i];out[i]=t===0?a:isNaN(b)?(t>.5?NaN:a):isNaN(a)?(t<.5?NaN:b):a+(b-a)*t}return out}
 function drawStory(){
@@ -894,8 +900,8 @@ function drawStory(){
     const k=23;const x=d[2*k],y=d[2*k+1];if(!isNaN(x)){ctx.fillStyle='#000';ctx.fillRect(ox+x*s+3,oy-y*s-8,36,16);ctx.fillStyle=ctx.strokeStyle;ctx.fillText(c.R/1000+' km',ox+x*s+5,oy-y*s)}ctx.globalAlpha=1});
   // cells
   const cd=stLerp(P.cb,P.cT,P.cH,stS,P.cd), S=P.S;
-  S.cells.forEach((r,i)=>{const x=cd[2*i];if(isNaN(x))return;const soc=r[3]+r[4];if(soc<3)return;const X=ox+x*s,Y=oy-cd[2*i+1]*s,cold=r[5]>S.p0;
-    const k=Math.min(1,Math.abs(r[5]-S.p0)/Math.max(1e-4,(cold?P.q90:S.p0)-S.p0));const rad=(1.6+Math.min(7,Math.sqrt(r[2])/5))*zf;
+  S.cells.forEach((r,i)=>{const x=cd[2*i];if(isNaN(x))return;const soc=r[3]+r[4];if(soc<3)return;const X=ox+x*s,Y=oy-cd[2*i+1]*s,lkv=P.SM.get(r[0]+','+r[1]);if(lkv===undefined)return;const cold=lkv>0;
+    const k=Math.min(1,Math.abs(lkv)/1.2);const rad=(1.6+Math.min(7,Math.sqrt(r[2])/5))*zf;
     ctx.globalAlpha=.25+.65*k;ctx.fillStyle=cold?COL.far:COL.near;ctx.beginPath();ctx.arc(X,Y,rad,0,7);ctx.fill()});
   ctx.globalAlpha=1;
   if(stSel!=null){const x=cd[2*stSel];if(!isNaN(x)){ctx.strokeStyle=COL.ink;ctx.lineWidth=1.4;ctx.strokeRect(ox+x*s-9,oy-cd[2*stSel+1]*s-9,18,18)}}
@@ -906,7 +912,7 @@ function stGo(to,ms=1100){if(stA)cancelAnimationFrame(stA);const s0=stS,t0=perfo
   return new Promise(res=>{const step=n=>{const p=red?1:Math.min(1,(n-t0)/ms),e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;stS=s0+(to-s0)*e;stSync();drawStory();if(p<1)stA=requestAnimationFrame(step);else{stA=null;res()}};stA=requestAnimationFrame(step)})}
 function stSync(){const r=$('stRange');if(r)r.value=Math.round(stS*100);
   [['stT',-1],['stR',0],['stH',1]].forEach(([id,v])=>{const b=$(id);if(b)b.setAttribute('aria-pressed',Math.abs(stS-v)<.02)});
-  const m=$('stMode');if(m)m.innerHTML=stS<-.5?'<b>交通距离</b>：离市中心的远近换成开车分钟数。密的市中心被<b>压近</b>。':stS>.5?'<b style="color:var(--far)">人情距离</b>：说房东、邻居冷淡的比例越高，格子被<b>推得越远</b>。密的市中心反而<b>胀开</b>。':'<b>真实空间</b>：拖动滑杆，看同一座城在两种距离下怎么变形。'}
+  const m=$('stMode');if(m)m.innerHTML=stS<-.5?'<b>交通距离</b>：离市中心的远近换成开车分钟数。密的市中心被<b>压近</b>。':stS>.5?'<b style="color:var(--far)">社会分钟</b> = 开车分钟 × 停留系数 × 心理系数（每项 0.37–2.7）。等房东、没见到房东、说冷淡的越多，格子被<b>推得越远</b>；一起吃饭聊天、像家人的越多，被<b>拉回来</b>。':'<b>真实空间</b>：拖动滑杆，看同一座城在两种距离下怎么变形。'}
 async function stPlayIt(){if(stPlay)return;stPlay=1;$('stPlay').textContent='播放中…';await stGo(0,500);await stGo(-1,1500);await new Promise(r=>setTimeout(r,1300));await stGo(1,2200);stPlay=0;$('stPlay').textContent='▶ 播放主线'}
 function stScissor(){
   const order=['nyc','berlin','toronto','la','seattle','edinburgh','shanghai'], Wd=172,Hd=92,y=v=>Hd-14-(Math.log2(v)+1.2)/(1.2+2)*(Hd-28);
@@ -995,7 +1001,7 @@ function arDraw(){
     const col=pr<p.d*.95?COL.near:pr>p.d*1.05?COL.far:COL.ink, [px,py]=P(sx*r1,sy*r1,zb),[px2,py2]=P(sx*r1,sy*r1,zb+h);
     ctx.strokeStyle=col;ctx.lineWidth=i===AR.sel?3:2;ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px2,py2);ctx.stroke();ctx.fillStyle=col;ctx.beginPath();ctx.arc(px2,py2,i===AR.sel?7:5.5,0,7);ctx.fill();
     ctx.fillStyle='#000';ctx.beginPath();ctx.ellipse(px,py,5,2,0,0,7);ctx.fill();
-    ctx.fillStyle=col;ctx.font='11px "Noto Sans SC",sans-serif';ctx.fillText(AR.day?(p.it==='talk'?`说话中 · ${arFmt(p.d)}${Math.abs(pr-p.d)/p.d>.05?' → 感觉 '+arFmt(pr):''}`:arFmt(p.d)):`${IT[p.it].zh} · ${arFmt(p.d)}${Math.abs(pr-p.d)/p.d>.05?' → 感觉 '+arFmt(pr):''}`,px2+8,py2-4);
+    ctx.fillStyle=col;ctx.font='11px "Noto Sans SC",sans-serif';ctx.fillText(AR.day?((p.act==='group'?'结伴 · ':'')+(p.it==='phone'?`看手机 · ${arFmt(p.d)}${Math.abs(pr-p.d)/p.d>.05?' → 感觉 '+arFmt(pr):''}`:p.it==='talk'?`说话中 · ${arFmt(p.d)}${Math.abs(pr-p.d)/p.d>.05?' → 感觉 '+arFmt(pr):''}`:arFmt(p.d))):`${IT[p.it].zh} · ${arFmt(p.d)}${Math.abs(pr-p.d)/p.d>.05?' → 感觉 '+arFmt(pr):''}`,px2+8,py2-4);
     p._px=px2;p._py=py2;ctx.globalAlpha=1});
   // me
   const [mx,my]=P(0,0,0),[hx,hy]=P(0,0,.2);ctx.strokeStyle=COL.ink;ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(mx,my);ctx.lineTo(hx,hy);ctx.stroke();ctx.fillStyle=COL.ink;ctx.beginPath();ctx.arc(hx,hy,7,0,7);ctx.fill();
@@ -1004,7 +1010,7 @@ function arDraw(){
 }
 function arFmt(d){return d>=1000000?Math.round(d/1000).toLocaleString()+' km':d>=1000?(d/1000).toFixed(1)+' km':d>=10?Math.round(d)+' m':d.toFixed(1)+' m'}
 function arPanel(){
-  const L=AR.people; if(AR.day){const D=AR.day,r=D.S[+$('arT').value]||{};$('arList').innerHTML=(L.length?L.map(p=>`<div class="arIt"><span>${Math.round(((p.a*180/Math.PI)%360+360)%360)}°</span><span>${arFmt(p.d)}</span><span style="color:${p.it==='talk'?'var(--near)':'#77776f'}">${p.it==='talk'?'这一秒听到说话':'没听到说话'}</span><b style="color:${arPerceived(p)<p.d*.95?'var(--near)':'var(--ink)'}">${arFmt(arPerceived(p))}</b></div>`).join(''):`<p class="stp">这一秒镜头里没有人${r.v===1?'，但听到说话':''}。</p>`)+'<p class="stp" style="margin-top:6px">这是视频里识别到的真实数据，不能编辑。青色 = 这一秒听到有人说话（Silero 声音检测，含你自己），灰色 = 没有声音。</p>';}else{$('arList').innerHTML=L.length?L.map((p,i)=>`<div class="arIt${i===AR.sel?' on':''}" data-i="${i}"><span>${Math.round(((p.a*180/Math.PI)%360+360)%360)}°</span><span>${arFmt(p.d)}</span>
+  const L=AR.people; if(AR.day){const D=AR.day,r=D.S[+$('arT').value]||{};$('arList').innerHTML=(L.length?L.map(p=>`<div class="arIt"><span>${Math.round(((p.a*180/Math.PI)%360+360)%360)}°</span><span>${arFmt(p.d)}</span><span style="color:${p.it==='talk'?'var(--near)':p.it==='phone'?'var(--far)':'#77776f'}">${p.it==='phone'?'在看手机':p.it==='talk'?'这一秒听到说话':'没听到说话'}${p.act==='group'?' · 和别人结伴':''}</span><b style="color:${arPerceived(p)<p.d*.95?'var(--near)':'var(--ink)'}">${arFmt(arPerceived(p))}</b></div>`).join(''):`<p class="stp">这一秒镜头里没有人${r.v===1?'，但听到说话':''}。</p>`)+'<p class="stp" style="margin-top:6px">这是视频里识别到的真实数据，不能编辑。青色 = 这一秒听到有人说话（Silero 声音检测，含你自己），灰色 = 没有声音。</p>';}else{$('arList').innerHTML=L.length?L.map((p,i)=>`<div class="arIt${i===AR.sel?' on':''}" data-i="${i}"><span>${Math.round(((p.a*180/Math.PI)%360+360)%360)}°</span><span>${arFmt(p.d)}</span>
     <select data-i="${i}" aria-label="交流方式">${ITK.map(k=>`<option value="${k}"${k===p.it?' selected':''}>${IT[k].zh}</option>`).join('')}</select><b style="color:${arPerceived(p)<p.d*.95?'var(--near)':arPerceived(p)>p.d*1.05?'var(--far)':'var(--ink)'}">${arFmt(arPerceived(p))}</b><button data-x="${i}" aria-label="删除">×</button></div>`).join(''):'<p class="stp">点左边地面，在你身边放一个人。</p>';}
   if(!AR.day)$('arList').querySelectorAll('select').forEach(s=>s.onchange=()=>{L[+s.dataset.i].it=s.value;arPanel();arDraw()});
   $('arList').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{L.splice(+b.dataset.x,1);AR.sel=-1;arPanel();arDraw()});
@@ -1095,7 +1101,7 @@ function arLoadDay(arr){
    <p class="stleg">灰点 = 这一天所有看到过的人（实际位置）。镜头视野约 55°，四周的人只有转身时才会被录到；听到说话分不清是不是你自己在聊。感觉距离用 app 里的假设：听到说话时最近的人按 1.2 m 算。</p>`;
   arAt(0);
 }
-function arAt(i){const D=AR.day;if(!D)return;const r=D.S[i];AR.people=(r.ppl||[]).filter(q=>q[1]!=null).map(([b,d])=>({d,a:b*Math.PI/180,it:r.v===1&&!D.noV?'talk':'none'}));
+function arAt(i){const D=AR.day;if(!D)return;const r=D.S[i];AR.people=(r.ppl||[]).filter(q=>q[1]!=null).map(([b,d,act])=>({d,a:b*Math.PI/180,act,it:act==='phone'?'phone':r.v===1&&!D.noV?'talk':'none'}));
   if(!AR.people.length&&r.v===1&&!D.noV)AR.people=[{d:1e7,a:Math.PI,it:'video'}];
   AR.sel=-1;$('arNow').textContent=new Date(r.t).toLocaleTimeString('zh-CN',{timeZone:'America/Toronto'})+` · 看到 ${r.n??AR.people.length} 人${r.v===1?' · 听到说话':''}${r.d!=null?' · 最近 '+arFmt(r.d):''}`;arPanel();arDraw()}
 let arPlayT=null;
