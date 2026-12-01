@@ -231,23 +231,18 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
     <div class="gsrc"><button id="gWarp" aria-pressed="false" title="按开车时间把地图和所有帖子点一起扭曲（起点 = 时间地图上的起点，默认市中心）">按时间扭曲（开车）</button></div>
     <div class="gsum" id="gSum">载入中…</div>
     <div class="glist" id="gList"></div>
-    <div class="cap"><b>点地图上任意位置，看附近的帖子（放大后半径更小）</b><span>Reddit 画成空心圈，圈越大说到这里的帖子越多。坐标精度不同：微博/Instagram = 发帖打卡点；Flickr = 拍照的 GPS 位置（2004–2014 年，照片标题和描述）；Google/Yelp = 店铺位置；Airbnb = 房源位置（官方随机偏移 ≤150 m，住客评论，只保留讲通勤、距离、邻居、独处的，去掉了“热情好客”这类通用夸奖）；Reddit = 帖子里提到的街区或车站中心，只说明“说到这里”，不代表人在这里。实心点颜色只代表来源；白色菱形 = 停留·共处（实线久、虚线短），淡紫方框 = 停留·等人（实线久、虚线短），从原文“待了几个小时 / 匆匆一面 / 等了一小时”等说法用规则判，较少且待审；外面套橙圈 = AI 判断在说“远”，青圈 = 说“近”，没圈 = 只命中关键词、没判断。</span></div>
+    <div class="cap"><b>点地图上任意位置，看附近的帖子（放大后半径更小）</b><span>Reddit 画成空心圈，圈越大说到这里的帖子越多。坐标精度不同：微博/Instagram = 发帖打卡点；Flickr = 拍照的 GPS 位置（2004–2014 年，照片标题和描述）；Google/Yelp = 店铺位置；Reddit = 帖子里提到的街区或车站中心，只说明“说到这里”，不代表人在这里。实心点颜色只代表来源；白色菱形 = 停留·共处（实线久、虚线短），淡紫方框 = 停留·等人（实线久、虚线短），从原文“待了几个小时 / 匆匆一面 / 等了一小时”等说法用规则判，较少且待审；外面套橙圈 = AI 判断在说“远”，青圈 = 说“近”，没圈 = 只命中关键词、没判断。</span></div>
   </div>
   <div class="f panel p-story" id="pStory">
-    <div class="ph"><h2>交通近，人情远？<em>地图上看着像，因果分析后：城市密 ≠ 人冷淡</em></h2></div>
+    <div class="ph"><h2>交通近，人情远？<em>地图只描述哪里远、哪里近，不说明原因</em></h2></div>
     <div class="stbody">
       <div class="stctl" role="group" aria-label="距离类型"><button id="stT" aria-pressed="false">交通距离</button><input id="stRange" type="range" min="-100" max="100" value="0" aria-label="从交通距离到社会距离"><button id="stH" aria-pressed="false">社会距离</button></div>
       <div class="stctl2"><button id="stR" aria-pressed="true">真实空间</button><button id="stPlay">▶ 播放主线</button></div>
-      <div class="stctl2" style="align-items:center;gap:8px;font-size:12px;color:var(--dim)"><label for="stKr">力度（示意强度，未标定）</label><input id="stKr" type="range" min="0" max="200" value="100" style="flex:1;accent-color:var(--far)" aria-label="停留和心理的变形力度" class="stKr"><span id="stKv" style="color:var(--ink);min-width:3em">×1.0</span></div>
       <p class="stp" id="stMode"></p>
       <p class="stleg"><span style="color:var(--far)">●</span> 路橙色 = 帖子说远/冷漠，这一片膨胀 <span style="color:var(--near)">●</span> 路青色 = 说近/温暖，这一片收缩 · 来源：本地人帖子（五城 Reddit 街区地名 + Google 店评，多伦多加 Yelp，上海微博），不用 Airbnb 和 Flickr；关键词判定，待审；相关不是因果 · 虚线圈 = 离市中心 3 / 6 / 9 km，跟着变形 · 分钟圈 = 开车分钟的等时线，跟着心理膨胀/收缩一起弯：看“在第几圈”是准的，拿尺子量直线不准</p>
-      <div class="stCa"><div class="stCaH">深度分析（因果）：拉远人的不是“城市密”，而是“人不在场”</div>
-        <div class="stCaR"><b class="no">✗ 不成立</b><span>城市越密 → 越冷淡：只是相关。加上控制变量和同一住客对比后，“冷淡”的差别消失。</span></div>
-        <div class="stCaR"><b class="mid">△ 中等</b><span>越热闹 → “像家人”少一点（每千条 −2.2 条），只在纽约、洛杉矶、西雅图；上海同一批微博用户反而相反。</span></div>
-        <div class="stCaR"><b class="yes">✓ 较强</b><span>房东住在房里 → 一起吃饭聊天多（每千条 +13.9 条）。用纽约 2023、柏林 2016、爱丁堡 2023 的短租新规作自然实验。</span></div>
-        <div class="stCaR"><b class="mid">△ 中等</b><span>2016 年底六城同一批房源同时变“冷”，和“即时预订”推广同时；疫情后“房东在”少了 2–3‰，一直没回来。</span></div>
+      <div class="stCa"><div class="stCaH">深度分析（因果）</div>
         <div class="stCaR"><b class="mid">△ 弱到中等</b><span>Yelp 699 万条：店家改成自助后，“店主在场”少约 13%。</span></div>
-        <p class="stCaF">所以这张图只是“描述”哪里社会分钟长，不说明密度是原因。已证实的原因是房东在不在场；密的地方是不是因为自助入住更多才显得冷，在格子层面还没检验。报告：<a href="https://claude.ai/artifact/XdAvcLbJTmST6wXvpeDNmg" target="_blank" rel="noopener">社会距离的原因：因果分析</a></p></div>
+        <p class="stCaF">这张图只“描述”哪里在心理上更远，不说明原因。按要求，Console 已不用 Airbnb 数据，基于 Airbnb 的因果结论只留在报告里：<a href="https://claude.ai/artifact/XdAvcLbJTmST6wXvpeDNmg" target="_blank" rel="noopener">社会距离的原因：因果分析</a></p></div>
       <div class="sth2" hidden style="display:none">剪刀差：店铺越多的格子 <span style="color:var(--ink)">— 开车到市中心分钟</span> <span style="color:var(--far)">— 冷淡占比（游客·Airbnb）</span> <span style="color:var(--far)">┄ 本地居民</span></div>
       <div class="scgrid" id="stSc" hidden style="display:none"></div>
       <div id="stInfo" hidden style="display:none"></div>
@@ -951,7 +946,7 @@ function stScissor(){
 }
 function stInfo(){
   const S=ST[cur], el=$('stInfo'); if(!S){el.innerHTML='<p class="stp">这座城没有这部分数据。</p>';return}
-  if(stSel==null){const sc=S.sc;el.innerHTML=`<p class="stp"><b>${STN[cur]}</b>：店铺最少的三分之一格子开车到市中心中位 <b>${Math.round(sc[0][2])} 分钟</b>，冷淡占比 <b style="color:var(--far)">${(sc[0][4]*100).toFixed(1)}%</b>；店铺最多的三分之一是 <b>${Math.round(sc[2][2])} 分钟</b>、<b style="color:var(--far)">${(sc[2][4]*100).toFixed(1)}%</b>。点地图任意位置换起点。</p>`;return}
+  if(stSel==null){const sc=S.sc;if(!sc||sc.length<3){el.innerHTML="";return}el.innerHTML=`<p class="stp"><b>${STN[cur]}</b>：店铺最少的三分之一格子开车到市中心中位 <b>${Math.round(sc[0][2])} 分钟</b>，冷淡占比 <b style="color:var(--far)">${(sc[0][4]*100).toFixed(1)}%</b>；店铺最多的三分之一是 <b>${Math.round(sc[2][2])} 分钟</b>、<b style="color:var(--far)">${(sc[2][4]*100).toFixed(1)}%</b>。点地图任意位置换起点。</p>`;return}
   const r=S.cells[stSel], k=r[0]+','+r[1], Q=S.quotes[k]||[], Wq=S.quotes['w'+k]||[], soc=r[3]+r[4], raw=soc?r[3]/soc:0;
   el.innerHTML=`<div class="sth">${esc(r[10]||'这个 1 km 格子')}</div>
    <dl class="stk2"><dt>开车到市中心</dt><dd>${fmtMin(r[7])}</dd><dt>公交到市中心</dt><dd style="color:var(--transit)">${fmtMin(r[8])}</dd>
@@ -966,7 +961,6 @@ function stPick(px,py){const P=stPrep();if(!P)return;const s=sc(),ox=W/2+offX()+
   if(bv>=0)stSetOrigin(C.xy[2*bv],C.xy[2*bv+1])}
 async function stSetOrigin(x,y){$('busy').style.display='block';try{const G=await loadGraph(C.id);await new Promise(r=>setTimeout(r,0));stRaw=carTimes(C,G,{x,y});stO={x,y}}catch(e){stRaw=null;stO={x:0,y:0}}$('busy').style.display='none';stC[cur]=null;stSel=null;stInfo();const s1=stS>0?1:stS<0?-1:1;stS=0;await stGo(s1,1300)}
 async function stEnter(){await stLoad();stSel=null;if(stOcity!==cur){stO={x:0,y:0};stRaw=null;stC[cur]=null;stOcity=cur}view={k:1,x:0,y:0};$('stSrc').textContent=ST[cur]&&ST[cur].soc?ST[cur].soc.src:'';stS=0;stSync();stScissor();stInfo();size();drawStory()}
-$('stKr').oninput=e=>{stK=e.target.value/100;$('stKv').textContent='×'+stK.toFixed(1);stC[cur]=null;drawStory()};
 $('stT').onclick=()=>stGo(-1);$('stR').onclick=()=>stGo(0);$('stH').onclick=()=>stGo(1);$('stPlay').onclick=stPlayIt;
 $('stRange').oninput=e=>{if(stA){cancelAnimationFrame(stA);stA=null}stS=e.target.value/100;stSync();drawStory()};
 // ---- AROUND ME 360°：以人为中心的 3D 距离 ----
