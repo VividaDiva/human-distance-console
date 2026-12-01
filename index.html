@@ -67,6 +67,7 @@ button:focus-visible{outline:1px solid var(--car);outline-offset:2px}
 .cvZones{font-family:var(--zh);font-size:12px}.cvZ{display:grid;grid-template-columns:92px minmax(0,1fr) 40px;gap:6px;align-items:center;margin:5px 0}.cvZ i{display:block;height:10px}
 .cvSh{grid-column:1/-1;font-size:11px;color:var(--dim);font-family:var(--zh)}.cvShots figure{cursor:pointer}.cvShots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:0 10px 8px}.cvShots figure{margin:0}.cvShots img{width:100%;display:block;border:1px solid var(--faint)}.cvShots figcaption{font-size:11px;color:var(--dim);font-family:var(--zh);margin-top:2px}
 .around[hidden],.profile[hidden]{display:none}
+.around:not(.walk) #walk,.around:not(.walk) #arReal,.around:not(.walk) #arImp,.around.walk .arRow [data-s]{display:none}
 .arMap{position:relative;border:1px solid var(--rule);background:#000;min-height:0}.arMap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 .arHint{position:absolute;left:12px;bottom:10px;font-size:11px;color:var(--dim);font-family:var(--zh);pointer-events:none}
 .arSide{display:flex;flex-direction:column;min-height:0}.arBody{overflow:auto;flex:1;min-height:0;padding:8px 10px;font-family:var(--zh)}
@@ -865,8 +866,8 @@ let page='map';
 function drawCity(){drawAlgo();drawDwell();drawVoice();drawFG();drawWords();drawCloud();drawSankeys();strip()}
 function showPage(pg){page=pg;$('pageMap').hidden=pg==='city'||pg==='around';$('pageCity').hidden=pg!=='city';$('pageAround').hidden=pg!=='around';$('pgAround').setAttribute('aria-pressed',pg==='around');$('pgWalk').setAttribute('aria-pressed',false);$('pageMap').classList.toggle('posts',pg==='posts');$('pageMap').classList.toggle('story',pg==='story');$('pgStory').setAttribute('aria-pressed',pg==='story');
   $('pgMap').setAttribute('aria-pressed',pg==='map');$('pgPosts').setAttribute('aria-pressed',pg==='posts');$('pgCity').setAttribute('aria-pressed',pg==='city');
-  if(pg==='around'){arEnter();return} if(!C)return; if(pg==='story'){stEnter();return} if(pg==='city') drawCity(); else {size();if(pg==='posts'){gLoad(cur)}gWarpBtn();drawBase();if(pg==='map'){drawHist()}}}
-$('pgStory').onclick=()=>showPage('story'); $('pgAround').onclick=()=>showPage('around'); $('pgWalk').onclick=async()=>{showPage('around');$('pgAround').setAttribute('aria-pressed',false);$('pgWalk').setAttribute('aria-pressed',true);await $('arReal').onclick();{const S=AR.day.S;let i=S.findIndex(r=>(r.n||0)>=3);if(i<0)i=0;$('arT').value=i;arAt(i)}document.querySelector('.arCurve').scrollIntoView({behavior:'smooth',block:'start'})}; $('pgMap').onclick=()=>showPage('map'); $('pgPosts').onclick=()=>showPage('posts'); $('pgCity').onclick=()=>showPage('city');
+  $('pageAround').classList.remove('walk');if(pg==='around'){arEnter();if(AR.day){arSet(AR.scene||'metro');AR.spin=true;$('arSpin').setAttribute('aria-pressed',true)}return} if(!C)return; if(pg==='story'){stEnter();return} if(pg==='city') drawCity(); else {size();if(pg==='posts'){gLoad(cur)}gWarpBtn();drawBase();if(pg==='map'){drawHist()}}}
+$('pgStory').onclick=()=>showPage('story'); $('pgAround').onclick=()=>showPage('around'); $('pgWalk').onclick=async()=>{showPage('around');$('pageAround').classList.add('walk');$('pgAround').setAttribute('aria-pressed',false);$('pgWalk').setAttribute('aria-pressed',true);await $('arReal').onclick();{const S=AR.day.S;let i=S.findIndex(r=>(r.n||0)>=3);if(i<0)i=0;$('arT').value=i;arAt(i)}document.querySelector('.arCurve').scrollIntoView({behavior:'smooth',block:'start'})}; $('pgMap').onclick=()=>showPage('map'); $('pgPosts').onclick=()=>showPage('posts'); $('pgCity').onclick=()=>showPage('city');
 // ---- 主线 STORY：交通近、人情远 ----
 let stO={x:0,y:0}, stRaw=null, stOcity=null, stK=1; let ST=null, stS=0, stC={}, stSel=null, stA=null, SD=null, stPlay=0;
 const STN={nyc:'纽约',berlin:'柏林',shanghai:'上海',toronto:'多伦多',la:'洛杉矶',seattle:'西雅图',edinburgh:'爱丁堡'};
@@ -991,7 +992,7 @@ const ARS={
   empty:[]};
 function arPerceived(p){const t=IT[p.it],d=p.d,w=AR.w;if(t.push)return d*Math.pow(t.push,w);if(!t.zone||t.zone>=d)return d;return Math.pow(d,1-w)*Math.pow(t.zone,w)}
 const RMAX=12; function arR(d){return Math.min(1.08,Math.log(1+d/0.3)/Math.log(1+RMAX/0.3))} // 0..1 radial (log); >12 m → edge
-function arSet(name){if($('arHint'))$('arHint').textContent='拖动转视角 · 滚轮缩放 · 点地面加一个人 · 点人换交流方式';AR.day=null;AR.dots=null;AR.stack=false;if($('arStack')){$('arStack').hidden=true;$('arStack').setAttribute('aria-pressed',false)}if($('arDay'))$('arDay').hidden=true;AR.people=ARS[name].map(([d,a,it])=>({d,a:a*Math.PI/180,it}));AR.sel=-1;document.querySelectorAll('#pageAround [data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===name));arPanel();arDraw()}
+function arSet(name){AR.scene=name;if($('arHint'))$('arHint').textContent='拖动转视角 · 滚轮缩放 · 点地面加一个人 · 点人换交流方式';AR.day=null;AR.dots=null;AR.stack=false;if($('arStack')){$('arStack').hidden=true;$('arStack').setAttribute('aria-pressed',false)}if($('arDay'))$('arDay').hidden=true;AR.people=ARS[name].map(([d,a,it])=>({d,a:a*Math.PI/180,it}));AR.sel=-1;document.querySelectorAll('#pageAround [data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===name));arPanel();arDraw()}
 function arProj(x,y,z,W,H){ // world: x right, y forward, z up (units: radial 0..1)
   const cy=Math.cos(AR.yaw),sy=Math.sin(AR.yaw),X=x*cy-y*sy,Y=x*sy+y*cy,cp=Math.cos(AR.pitch),sp=Math.sin(AR.pitch);
   const Yv=Y*cp-z*sp, Zv=Y*sp+z*cp, s=Math.min(W*.45,H*.5)*AR.zoom, f=3.2/(3.2+Yv*.6);
