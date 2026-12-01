@@ -67,7 +67,7 @@ button:focus-visible{outline:1px solid var(--car);outline-offset:2px}
 .cvZones{font-family:var(--zh);font-size:12px}.cvZ{display:grid;grid-template-columns:92px minmax(0,1fr) 40px;gap:6px;align-items:center;margin:5px 0}.cvZ i{display:block;height:10px}
 .cvSh{grid-column:1/-1;font-size:11px;color:var(--dim);font-family:var(--zh)}.cvShots figure{cursor:pointer}.cvShots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:0 10px 8px}.cvShots figure{margin:0}.cvShots img{width:100%;display:block;border:1px solid var(--faint)}.cvShots figcaption{font-size:11px;color:var(--dim);font-family:var(--zh);margin-top:2px}
 .around[hidden],.profile[hidden]{display:none}
-.around:not(.walk) #walk,.around:not(.walk) #arReal,.around:not(.walk) #arImp,.around.walk .arRow [data-s]{display:none}
+.around:not(.walk) #walk,.around:not(.walk) #arReal,.around:not(.walk) #arImp,.around.walk .arRow [data-s],.around.walk #arPs,.around.walk #arPsCap{display:none}
 .arMap{position:relative;border:1px solid var(--rule);background:#000;min-height:0}.arMap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 .arHint{position:absolute;left:12px;bottom:10px;font-size:11px;color:var(--dim);font-family:var(--zh);pointer-events:none}
 .arSide{display:flex;flex-direction:column;min-height:0}.arBody{overflow:auto;flex:1;min-height:0;padding:8px 10px;font-family:var(--zh)}
@@ -292,6 +292,7 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
       <p class="stp">距离是 360° 的：身后、身侧的人也在影响你，眼睛和手机镜头只看到前面一小块（<span style="color:var(--ink)">白色扇形</span>）。灰色空心柱 = 实际站的位置，彩色实心柱 = 加上交流后<b>感觉</b>的位置。</p>
       <div class="arRow" role="group" aria-label="场景"><button data-s="metro">地铁站台</button><button data-s="cafe">咖啡馆</button><button data-s="walk">一个人散步 + 远方视频</button><button data-s="empty">清空自己摆</button><button id="arReal">11/29 实测（多伦多）</button><button id="arImp" title="选手机 app 导出的 JSON 或 Mac 视频分析的 hd_import_*.json。只在你的浏览器里读，不上传">导入我的走路数据</button><input type="file" id="arFile" accept=".json,application/json" hidden></div>
       <div class="arDay" id="arDay" hidden><div class="stctl"><span class="arL" id="arT0">—</span><input id="arT" type="range" min="0" max="0" value="0" aria-label="时间"><span class="arL" id="arT1">—</span></div><div class="arRow"><button id="arPlay">▶ 播放这一天</button><span class="arL" id="arNow"></span></div><div id="arDaySum"></div></div>
+      <div class="arRow" id="arPs" role="group" aria-label="个人空间问卷"><span class="arL">各国谈话距离（问卷）</span></div><p class="stp" id="arPsCap" style="margin-top:-2px"></p>
       <div class="stctl"><span class="arL">只算身体距离</span><input id="arW" type="range" min="0" max="100" value="100" aria-label="交流的作用"><span class="arL">加上交流</span></div>
       <div class="arRow"><button id="arFov" aria-pressed="false">只看眼前（视野 70°）</button><button id="arSpin" aria-pressed="true">自动旋转</button><button id="arStack" aria-pressed="false" hidden>整段叠高（按时间）</button></div>
       <div class="arSum" id="arSum"></div>
@@ -1010,6 +1011,9 @@ function arDraw(){
   RINGS.forEach(([d,l],i)=>{const rr=arR(d);ctx.strokeStyle=i===4?'#55554f':'#3a3a37';ctx.setLineDash(i===4?[3,4]:[]);ctx.beginPath();
     for(let k=0;k<=96;k++){const a=k/96*2*Math.PI,[x,y]=P(Math.sin(a)*rr,Math.cos(a)*rr,0);k?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke();ctx.setLineDash([]);
     const [lx,ly]=P(rr*.71,-rr*.71,0);ctx.fillStyle='#77776f';ctx.fillText(l,lx+4,ly)});
+  if(AR.ps&&!$('pageAround').classList.contains('walk')){const v=PSPACE[AR.ps];[[v[0],'陌生人'],[v[1],'熟人'],[v[2],'亲近的人']].forEach(([cm,l],i)=>{const rr=arR(cm/100);ctx.strokeStyle=COL.near;ctx.globalAlpha=.75;ctx.setLineDash([2,3]);ctx.beginPath();
+    for(let k=0;k<=96;k++){const a=k/96*2*Math.PI,[x,y]=P(Math.sin(a)*rr,Math.cos(a)*rr,0);k?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+    const th=(200+i*28)*Math.PI/180,[lx,ly]=P(Math.sin(th)*rr,Math.cos(th)*rr,0);ctx.fillStyle=COL.near;ctx.fillText(l+' '+(cm/100).toFixed(2)+' m',lx-70,ly+4)})}
   // field of view wedge (front = +y)
   const fv=35*Math.PI/180;ctx.fillStyle=AR.fov?'rgba(241,241,236,.14)':'rgba(241,241,236,.06)';ctx.beginPath();{const [x0,y0]=P(0,0,0);ctx.moveTo(x0,y0)}
   for(let k=0;k<=20;k++){const a=-fv+k/20*2*fv,[x,y]=P(Math.sin(a)*1.08,Math.cos(a)*1.08,0);ctx.lineTo(x,y)}ctx.closePath();ctx.fill();
@@ -1053,6 +1057,12 @@ function arPanel(){
    <dt>身体上最近</dt><dd>${AR.day?(nb.it==='talk'?'说话中 · ':''):IT[nb.it].zh+' · '}${arFmt(nb.d)}</dd><dt>感觉上最近</dt><dd style="color:var(--near)">${AR.day?(np.it==='talk'?'说话中 · ':''):IT[np.it].zh+' · '}${arFmt(arPerceived(np))}${np!==nb?'（不是身体最近的那个人）':''}</dd>
    ${near.length?`<dt>平均距离（几何）</dt><dd>${arFmt(gm(near.map(p=>p.d)))} → 感觉 ${arFmt(gm(near.map(arPerceived)))}</dd>`:''}</dl>`;
 }
+const PSPACE={cn:[115,84,57,'中国',119],us:[96,69,48,'美国',424],ca:[103,85,72,'加拿大',68],uk:[99,81,56,'英国',100],de:[96,70,42,'德国',154]};
+const PS_CITY={shanghai:'cn',nyc:'us',la:'us',seattle:'us',toronto:'ca',edinburgh:'uk',berlin:'de'};
+function arPsSet(k){AR.ps=k;document.querySelectorAll('#arPs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ps===(k||'off')));
+  $('arPsCap').innerHTML=k?`青色虚线 = ${PSPACE[k][3]}受访者愿意让对方站多近来谈话：陌生人 ${PSPACE[k][0]} cm、熟人 ${PSPACE[k][1]} cm、亲近的人 ${PSPACE[k][2]} cm（${PSPACE[k][4]} 人）。来源 Sorokowska 等 2017，42 国问卷，填的是偏好不是实测；论文没印各国数字，从图上读取，误差约 ±1 cm。`:'';arDraw()}
+function arPsInit(){const r=$('arPs');if(r.dataset.ok)return;r.dataset.ok=1;r.insertAdjacentHTML('beforeend',Object.keys(PSPACE).map(k=>`<button data-ps="${k}">${PSPACE[k][3]}</button>`).join('')+'<button data-ps="off">关</button>');
+  r.querySelectorAll('button').forEach(b=>b.onclick=()=>{AR.psManual=true;arPsSet(b.dataset.ps==='off'?null:b.dataset.ps)});arPsSet(PS_CITY[cur]||'us')}
 function arLegend(){$('arLeg').innerHTML=`<span style="color:var(--near)">●</span> 交流后感觉更近 <span style="color:var(--far)">●</span> 感觉更远（低头看手机） <span>●</span> 没变化 · <span style="color:#8d8d87">○</span> 实际位置`}
 function arTick(){if(AR.spin&&!AR.drag&&!$('pageAround').hidden){AR.yaw+=.0025;arDraw()}requestAnimationFrame(arTick)}
 function arGo(to){const w0=AR.w,t0=performance.now();const st=n=>{const p=Math.min(1,(n-t0)/900),e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;AR.w=w0+(to-w0)*e;$('arW').value=Math.round(AR.w*100);arPanel();arDraw();if(p<1)requestAnimationFrame(st)};requestAnimationFrame(st)}
@@ -1071,9 +1081,9 @@ function arGo(to){const w0=AR.w,t0=performance.now();const st=n=>{const p=Math.m
   $('arSpin').onclick=()=>{AR.spin=!AR.spin;$('arSpin').setAttribute('aria-pressed',AR.spin)};
   $('arStack').onclick=()=>{AR.stack=!AR.stack;$('arStack').setAttribute('aria-pressed',AR.stack);if(AR.stack){AR.pitch=Math.min(AR.pitch,.55)}arDraw()};
   document.querySelectorAll('#pageAround [data-s]').forEach(b=>b.onclick=()=>{arSet(b.dataset.s);if(b.dataset.s!=='empty'){AR.w=0;$('arW').value=0;arGo(1)}});
-  arLegend();arSet('metro');requestAnimationFrame(arTick);
+  arLegend();arPsInit();arSet('metro');requestAnimationFrame(arTick);
 })();
-function arEnter(){arDraw();cvEnter()}
+function arEnter(){if(!AR.psManual)arPsSet(PS_CITY[cur]||'us');arDraw();cvEnter()}
 // ---- CURVE: daily nearest-person distance (walk app) ----
 const ZN=[[.45,'亲密','#22c3b0'],[1.2,'个人','#7fd8cc'],[3.6,'社交','#b8b8b2'],[7.6,'公共','#ffb27a'],[1e9,'更远','#ff8a3d']];
 let CV=null;
