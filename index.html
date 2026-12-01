@@ -143,6 +143,7 @@ button:focus-visible{outline:1px solid var(--car);outline-offset:2px}
 .post .ev{color:var(--dim);font-style:italic;font-size:10.5px}
 .dw{grid-column:1/-1}.dw .two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0}.dw .two>div{border-right:1px solid var(--faint)}.dw .two>div:last-child{border-right:0}.dw svg{display:block;width:100%;height:270px}
 @media (max-width:900px){.dw .two{grid-template-columns:minmax(0,1fr)}.dw .two>div{border-right:0;border-bottom:1px solid var(--faint)}}
+.vc{grid-column:1/-1}.vc svg{display:block;width:100%;height:230px}
 /* page 2: city profile */
 .profile{max-width:1880px;margin:0 auto;display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr))}
 .profile .head{grid-column:1/-1;border:1px solid var(--rule);padding:14px 16px;display:flex;flex-wrap:wrap;gap:8px 30px;align-items:baseline}
@@ -340,6 +341,11 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
     <div class="ph"><h2>DWELL 停留补判 v6<em>七城同一筛法 · 每城抽 1000 句 AI 判（规则经 Vivi 审核修订）· 一起待久 = 近，等人久 = 远</em></h2></div>
     <div class="two"><div><svg id="dwP"></svg></div><div><svg id="dwS"></svg></div></div>
     <div class="cap"><b>左：等人占比 = 等人 /（等人 + 一起待），横线 = 95% 区间</b><span>右：社会距离 v3 → v6（灰点 → 彩点）· 标签为 AI 判定，人工审核进行中</span></div>
+  </div>
+  <div class="vc panel">
+    <div class="ph"><h2>VOICES 街头可听人声<em>线索，未验证 · 博主街头步行视频 92 条（每城 10–15 条、7–13 个博主）· 不等于“更近”</em></h2></div>
+    <svg id="vcP"></svg>
+    <div class="cap"><b>可听人声占比 = 视频里能听到别人说话的时间比例；点 = 按博主平均，横线 = 95% 区间，右边 = 中位数</b><span>城市差别 p ≈ 0.01，但博主之间的差别更大（组内相关 0.29 vs 城市 0.17），去掉 11 条几乎无声的视频后 p = 0.11。人声也可能来自人群、店里喇叭、街头艺人；路线和时段没控制（上海有夜市、市场）；播报过滤未验证。只能说：在这批视频里，上海和爱丁堡的可听人声多于西雅图和洛杉矶。音频已删，没有转写。</span></div>
   </div>
   <div class="strip panel">
     <div class="ph"><h2>SEVEN CITIES<em>早 8 点从市中心出发，30 分钟能到的面积（km²）与社会距离 · 点击切换城市</em></h2></div>
@@ -739,6 +745,15 @@ function drawDwell(){
     S2.append('circle').attr('cx',x2(d.v6)).attr('cy',y).attr('r',on?5:4).attr('fill',c).attr('stroke',on?COL.ink:'none');
     S2.append('text').attr('x',x2(d.v6)+(d.v6>=d.v3?8:-8)).attr('y',y-6).attr('text-anchor',d.v6>=d.v3?'start':'end').attr('fill',on?COL.ink:COL.dim).attr('font-size',9.5).text((d.v6>0?'+':'')+d.v6.toFixed(2))});
 }
+const VOICE={shanghai:[8.5,9.1,7.1,11.3],edinburgh:[7.4,8.1,5.3,11.3],berlin:[5.9,7.1,2.9,12.6],nyc:[3.4,4.1,2.9,5.6],la:[3.9,3.3,1.6,4.9],toronto:[2.2,3.4,1.8,5.2],seattle:[1.2,2.4,.6,4.3]}; // [median, channel mean, CI lo, hi] %, AR thread 2026-12-01 run 3
+function drawVoice(){const P=d3.select('#vcP');if(P.empty())return;P.selectAll('*').remove();const ab=Object.fromEntries(CITIES.map(c=>[c.id,c.ab]));
+  const ids=Object.keys(VOICE).sort((a,b)=>VOICE[b][1]-VOICE[a][1]),W=P.node().getBoundingClientRect().width||500,H=230,L=46,R=W-70,top=18,rh=(H-top-30)/ids.length,x=d3.scaleLinear([0,14],[L,R]);P.attr('height',H);
+  [0,5,10].forEach(t=>{P.append('line').attr('x1',x(t)).attr('x2',x(t)).attr('y1',top-6).attr('y2',H-26).attr('stroke',COL.faint).attr('stroke-width',.6);P.append('text').attr('x',x(t)).attr('y',H-12).attr('text-anchor','middle').attr('fill',COL.dim).attr('font-size',9.5).text(t+'%')});
+  ids.forEach((id,i)=>{const d=VOICE[id],y=top+rh*(i+.5),on=id===cur,c=on?COL.car:COL.ink;
+    P.append('text').attr('x',L-8).attr('y',y+3.5).attr('text-anchor','end').attr('fill',on?COL.car:COL.dim).attr('font-size',10.5).attr('font-weight',on?700:400).text(ab[id]);
+    P.append('line').attr('x1',x(d[2])).attr('x2',x(d[3])).attr('y1',y).attr('y2',y).attr('stroke',c).attr('stroke-width',on?2:1).attr('stroke-opacity',on?1:.6);
+    P.append('circle').attr('cx',x(d[1])).attr('cy',y).attr('r',on?4.5:3.5).attr('fill',c);
+    P.append('text').attr('x',R+8).attr('y',y+3.5).attr('fill',c).attr('font-size',10).text(d[0].toFixed(1)+'%')})}
 function drawAlgo(){
   const svg=d3.select('#algo'); svg.selectAll('*').remove(); const sd=C.sd; if(!sd) return;
   const cx=58,cy=78,R=46, ax=[['Z交通','交通'],['Z停留时间','停留'],['Z心理','心理']], r=v=>R*(Math.max(-2.5,Math.min(2.5,v))+2.5)/5;
@@ -847,7 +862,7 @@ async function select(id){
 }
 let rt; addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!C)return;if(page==="map"){size();drawBase();drawHist();drawVoices()}else if(page==="posts"||page==="story"){size();drawBase()}else if(page==="around"){arDraw();cvDraw()}else drawCity()},120)});
 let page='map';
-function drawCity(){drawAlgo();drawDwell();drawFG();drawWords();drawCloud();drawSankeys();strip()}
+function drawCity(){drawAlgo();drawDwell();drawVoice();drawFG();drawWords();drawCloud();drawSankeys();strip()}
 function showPage(pg){page=pg;$('pageMap').hidden=pg==='city'||pg==='around';$('pageCity').hidden=pg!=='city';$('pageAround').hidden=pg!=='around';$('pgAround').setAttribute('aria-pressed',pg==='around');$('pgWalk').setAttribute('aria-pressed',false);$('pageMap').classList.toggle('posts',pg==='posts');$('pageMap').classList.toggle('story',pg==='story');$('pgStory').setAttribute('aria-pressed',pg==='story');
   $('pgMap').setAttribute('aria-pressed',pg==='map');$('pgPosts').setAttribute('aria-pressed',pg==='posts');$('pgCity').setAttribute('aria-pressed',pg==='city');
   if(pg==='around'){arEnter();return} if(!C)return; if(pg==='story'){stEnter();return} if(pg==='city') drawCity(); else {size();if(pg==='posts'){gLoad(cur)}gWarpBtn();drawBase();if(pg==='map'){drawHist()}}}
