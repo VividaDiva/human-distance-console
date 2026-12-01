@@ -77,6 +77,7 @@ button:focus-visible{outline:1px solid var(--car);outline-offset:2px}
 .arIt select{background:#000;color:var(--ink);border:1px solid var(--rule);font:inherit;font-size:11.5px;padding:2px}.arIt button{padding:0 4px;font-size:12px}
 .arDay{border:1px solid var(--faint);padding:6px 8px;margin:6px 0}
 .arLeg{font-size:10.5px;color:var(--dim);margin-top:8px}
+.pp{grid-column:1/-1}.ppW{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;padding:6px 10px}#ppM{width:100%;height:480px;display:block;cursor:crosshair}.ppS svg{width:100%;display:block}.ppT{font-family:var(--zh);font-size:11.5px;color:var(--dim);line-height:1.55;margin-top:6px}.ppT b{color:var(--ink);font-weight:600}@media (max-width:900px){.ppW{grid-template-columns:minmax(0,1fr)}#ppM{height:360px}}
 @media (max-width:1180px){.around{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}.cvWrap{grid-template-columns:minmax(0,1fr)}.arMap{aspect-ratio:1/1}}
 .p-story{display:none;right:1.2%;top:2.5%;bottom:2.5%;width:34%}
 .stage.story .p-story{display:flex}
@@ -349,6 +350,11 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
     <div class="ph"><h2>VOICES 街头可听人声<em>线索，未验证 · 博主街头步行视频 92 条（每城 10–15 条、7–13 个博主）· 不等于“更近”</em></h2></div>
     <svg id="vcP"></svg>
     <div class="cap"><b>可听人声占比 = 视频里能听到别人说话的时间比例；点 = 按博主平均，横线 = 95% 区间，右边 = 中位数</b><span>城市差别 p ≈ 0.01，但博主之间的差别更大（组内相关 0.29 vs 城市 0.17），去掉 11 条几乎无声的视频后 p = 0.11。人声也可能来自人群、店里喇叭、街头艺人；路线和时段没控制（上海有夜市、市场）；播报过滤未验证。只能说：在这批视频里，上海和爱丁堡的可听人声多于西雅图和洛杉矶。音频已删，没有转写。</span></div>
+  </div>
+  <div class="pp panel">
+    <div class="ph"><h2>PEOPLE 路上每隔多少米一个人<em>实测行人计数换算 · 五城有数据，爱丁堡、上海暂无 · 各城计数点选法不同，不能互相排名</em></h2></div>
+    <div class="ppW"><canvas id="ppM"></canvas><div class="ppS"><svg id="ppL"></svg><svg id="ppH"></svg><div id="ppT" class="ppT"></div></div></div>
+    <div class="cap"><b>每个点 = 一个实测计数点（多伦多 = 900 m 格内中位数）。间距 = 4680 ÷ 每侧人行道每小时人数：假设 1.3 m/s 匀速、单列行走，是近似值</b><span>工作日白天（多数 10–18 点；纽约 DOT、洛杉矶为早晚高峰时段）。计数点多选在热闹路段，所以只说明“那里”的密度，不代表全城平均。≥2000 m 记为 2000 m。</span></div>
   </div>
   <div class="strip panel">
     <div class="ph"><h2>SEVEN CITIES<em>早 8 点从市中心出发，30 分钟能到的面积（km²）与社会距离 · 点击切换城市</em></h2></div>
@@ -865,7 +871,42 @@ async function select(id){
 }
 let rt; addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!C)return;if(page==="map"){size();drawBase();drawHist();drawVoices()}else if(page==="posts"||page==="story"){size();drawBase()}else if(page==="around"){arDraw();cvDraw()}else drawCity()},120)});
 let page='map';
-function drawCity(){drawAlgo();drawDwell();drawVoice();drawFG();drawWords();drawCloud();drawSankeys();strip()}
+let PED=null;
+const PED_ZH={nyc:['纽约市交通局 DOT 双年行人计数 + 自动计数器','2022–2026','NYC Open Data'],seattle:['西雅图交通局 Public Life 公共生活调查 + 计数器','多为 2018，部分 2019–2026','Public Domain'],la:['洛杉矶交通局 2019 步行骑行计数（+2017 摄像头试点）','2019','LADOT / LA Open Data'],berlin:['Berlin zählt Mobilität 志愿者 Telraam 传感器（多在住宅区街道）','2024–2026','Berlin zählt Mobilität (ADFC Berlin / DLR / Telraam), CC BY 4.0'],toronto:['多伦多路口转向计数中的过街行人（每条腿平均，代理值）','2015–2026，优先 2022 后','Contains information licensed under the Open Government Licence – Toronto']};
+const PED_NONE={edinburgh:'爱丁堡市议会有行人计数器（Drakewell 平台），但网站不允许程序下载，需要向议会申请导出。',shanghai:'没有找到带坐标的公开行人计数。可选：Vivi 自己注册 Mapillary 取街景再数人，或用现有街景分割结果（但没有方向、不是计数）。'};
+const pedCol=d3.scaleLog([3,40,600],[COL.near,COL.mid,COL.far]).clamp(true).interpolate(d3.interpolateRgb);
+async function drawPed(){const cv=$('ppM');if(!cv||!C)return;
+  if(!PED){try{PED=await (await fetch('data/ped_7city.json')).json()}catch(e){return}}
+  const id=cur,rows=PED[id]||null,r=cv.getBoundingClientRect(),W=r.width||600,H=r.height||480,ctx=cv.getContext('2d');
+  const pr=Math.min(2,devicePixelRatio||1);cv.width=W*pr;cv.height=H*pr;ctx.setTransform(pr,0,0,pr,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  let x0=-6000,x1=6000,y0=-6000,y1=6000;
+  if(rows){const In=rows.filter(p=>Math.abs(p[0])<=12000&&Math.abs(p[1])<=12000);if(In.length){x0=d3.min(In,p=>p[0]);x1=d3.max(In,p=>p[0]);y0=d3.min(In,p=>p[1]);y1=d3.max(In,p=>p[1])}}
+  const pad=800,cxm=(x0+x1)/2,cym=(y0+y1)/2,half=Math.max(x1-x0,(y1-y0)*W/H)/2+pad,s=W/2/half,P=(x,y)=>[W/2+(x-cxm)*s,H/2-(y-cym)*s];
+  ctx.lineCap='round';
+  for(let li=0;li<C.tier.length;li++){const t=C.tier[li];ctx.strokeStyle=t<=2?'#3a3a37':'#232321';ctx.lineWidth=t<=2?1:.6;ctx.beginPath();for(let o=C.lo[li];o<C.lo[li+1];o++){const [X,Y]=P(C.xy[2*o],C.xy[2*o+1]);o===C.lo[li]?ctx.moveTo(X,Y):ctx.lineTo(X,Y)}ctx.stroke()}
+  const T=$('ppT'),Ls=d3.select('#ppL'),Hs=d3.select('#ppH');Ls.selectAll('*').remove();Hs.selectAll('*').remove();
+  if(!rows){ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(0,0,W,H);ctx.fillStyle=COL.ink;ctx.font='600 20px '+getComputedStyle(document.body).getPropertyValue('--zh');ctx.textAlign='center';ctx.fillText('无实测行人数据',W/2,H/2);
+    T.innerHTML='<b>'+(C.cn||id)+'：暂无</b><br>'+(PED_NONE[id]||'');Ls.attr('height',0);Hs.attr('height',0);cv.onmousemove=null;return}
+  const pts=rows.map(p=>{const [X,Y]=P(p[0],p[1]);return {p,X,Y}}).sort((a,b)=>b.p[2]-a.p[2]);
+  for(const q of pts){ctx.beginPath();ctx.arc(q.X,q.Y,id==='toronto'?3.2:4,0,7);ctx.fillStyle=pedCol(q.p[2]);ctx.globalAlpha=.92;ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle='#000';ctx.lineWidth=.6;ctx.stroke()}
+  // scale bar
+  const km=half>6000?2000:1000,bx=14,by=H-16;ctx.strokeStyle=COL.dim;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(bx+km*s,by);ctx.stroke();ctx.fillStyle=COL.dim;ctx.font='10px sans-serif';ctx.textAlign='left';ctx.fillText(km/1000+' km',bx,by-5);
+  // legend
+  const LW=Ls.node().getBoundingClientRect().width||300,lx=d3.scaleLog([1,2000],[8,LW-10]),gid='ppG';Ls.attr('height',54);
+  const gr=Ls.append('defs').append('linearGradient').attr('id',gid);d3.range(0,1.001,.05).forEach(t=>{gr.append('stop').attr('offset',t).attr('stop-color',pedCol(lx.invert(8+t*(LW-18))))});
+  Ls.append('text').attr('x',8).attr('y',12).attr('fill',COL.dim).attr('font-size',10.5).text('每隔多少米一个人（每侧人行道，对数刻度）');
+  Ls.append('rect').attr('x',8).attr('y',20).attr('width',LW-18).attr('height',9).attr('fill','url(#'+gid+')');
+  [1,3,10,30,100,300,2000].forEach(v=>Ls.append('text').attr('x',v===2000?LW-10:lx(v)).attr('y',44).attr('text-anchor',v===2000?'end':'middle').attr('fill',COL.dim).attr('font-size',9.5).text(v===2000?'≥2000':v));
+  // histogram
+  const bins=[1,3,10,30,100,300,1000,2001],cnt=bins.slice(0,-1).map((b,i)=>rows.filter(p=>p[2]>=b&&p[2]<bins[i+1]).length),mx=d3.max(cnt)||1,HH=150,bw=(LW-16)/cnt.length;Hs.attr('height',HH+20);
+  cnt.forEach((c,i)=>{const h=(HH-44)*c/mx,x=8+i*bw;Hs.append('rect').attr('x',x+1).attr('y',HH-14-h).attr('width',bw-2).attr('height',h).attr('fill',pedCol(Math.sqrt(bins[i]*Math.min(2000,bins[i+1]))));Hs.append('text').attr('x',x+bw/2).attr('y',HH-18-h).attr('text-anchor','middle').attr('fill',COL.dim).attr('font-size',9.5).text(c||'');Hs.append('text').attr('x',x+bw/2).attr('y',HH).attr('text-anchor','middle').attr('fill',COL.dim).attr('font-size',9).text(['<3','3–10','10–30','30–100','100–300','300–1k','≥1k'][i])});
+  Hs.append('text').attr('x',8).attr('y',12).attr('fill',COL.dim).attr('font-size',10.5).text('计数点个数（按间距分段，单位 m）');
+  const m=PED.meta[id],z=PED_ZH[id],med=d3.median(rows,p=>p[2]),out=rows.length-m.n_in_map;
+  T.innerHTML='<b>'+(C.cn||id)+'：中位数 每 '+Math.round(med)+' m 一个人</b>（'+rows.length+(id==='toronto'?' 个 900 m 格，来自 '+m.n_locations+' 个路口':' 个计数点')+(out>0?'，其中 '+out+' 个在地图范围外':'')+'）<br>来源：'+z[0]+'<br>年份：'+z[1]+'<br>许可/署名：'+z[2]+'<br><span style="color:var(--dim)">这是计数点的中位数，取决于城市选在哪里数：纽约多在繁华走廊，柏林多在住宅街，所以数字不能拿来比城市。</span>';
+  cv.onmousemove=e=>{const b=cv.getBoundingClientRect(),mxp=e.clientX-b.left,myp=e.clientY-b.top;let best=null,bd=100;for(const q of pts){const d=(q.X-mxp)**2+(q.Y-myp)**2;if(d<bd){bd=d;best=q}}const tip=$('tip');if(!best){tip.style.display='none';return}
+    const p=best.p;tip.style.display='block';tip.textContent=(p[2]>=2000?'≥2000':p[2])+' m 一个人 · 每小时约 '+p[3]+' 人经过'+(p[5]?' · 格内 '+p[5]+' 个路口':'')+' · '+p[4];tip.style.left=(e.clientX+12)+'px';tip.style.top=(e.clientY+12)+'px'};
+  cv.onmouseleave=()=>{$('tip').style.display='none'}}
+function drawCity(){drawAlgo();drawDwell();drawVoice();drawPed();drawFG();drawWords();drawCloud();drawSankeys();strip()}
 function showPage(pg){page=pg;$('pageMap').hidden=pg==='city'||pg==='around';$('pageCity').hidden=pg!=='city';$('pageAround').hidden=pg!=='around';$('pgAround').setAttribute('aria-pressed',pg==='around');$('pgWalk').setAttribute('aria-pressed',false);$('pageMap').classList.toggle('posts',pg==='posts');$('pageMap').classList.toggle('story',pg==='story');$('pgStory').setAttribute('aria-pressed',pg==='story');
   $('pgMap').setAttribute('aria-pressed',pg==='map');$('pgPosts').setAttribute('aria-pressed',pg==='posts');$('pgCity').setAttribute('aria-pressed',pg==='city');
   $('pageAround').classList.remove('walk');if(pg==='around'){arEnter();if(AR.day){arSet(AR.scene||'metro');AR.spin=true;$('arSpin').setAttribute('aria-pressed',true)}return} if(!C)return; if(pg==='story'){stEnter();return} if(pg==='city') drawCity(); else {size();if(pg==='posts'){gLoad(cur)}gWarpBtn();drawBase();if(pg==='map'){drawHist()}}}
