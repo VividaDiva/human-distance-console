@@ -67,7 +67,7 @@ button:focus-visible{outline:1px solid var(--car);outline-offset:2px}
 .cvZones{font-family:var(--zh);font-size:12px}.cvZ{display:grid;grid-template-columns:92px minmax(0,1fr) 40px;gap:6px;align-items:center;margin:5px 0}.cvZ i{display:block;height:10px}
 .cvSh{grid-column:1/-1;font-size:11px;color:var(--dim);font-family:var(--zh)}.cvShots figure{cursor:pointer}.cvShots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:0 10px 8px}.cvShots figure{margin:0}.cvShots img{width:100%;display:block;border:1px solid var(--faint)}.cvShots figcaption{font-size:11px;color:var(--dim);font-family:var(--zh);margin-top:2px}
 .around[hidden],.profile[hidden]{display:none}
-.around:not(.walk) #walk,.around:not(.walk) #arReal,.around:not(.walk) #arImp,.around.walk .arRow [data-s],.around.walk #arPs,.around.walk #arPsCap,.around.walk #arGsvB,.around.walk #arGsvRow,.around.walk #arGsvCap{display:none}
+.around:not(.walk) #walk,.around:not(.walk) #arReal,.around:not(.walk) #arImp,.around.walk .arRow [data-s],.around.walk #arPs,.around.walk #arPsCap,.around.walk #arGsvStat{display:none}
 .arMap{position:relative;border:1px solid var(--rule);background:#000;min-height:0}.arMap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 .arHint{position:absolute;left:12px;bottom:10px;font-size:11px;color:var(--dim);font-family:var(--zh);pointer-events:none}
 .arSide{display:flex;flex-direction:column;min-height:0}.arBody{overflow:auto;flex:1;min-height:0;padding:8px 10px;font-family:var(--zh)}
@@ -290,15 +290,15 @@ footer{max-width:1880px;margin:14px auto 0;color:var(--dim);font-size:10.5px;lin
     <div class="ph"><h2>AROUND ME 360°<em>以人为中心：四周的人离我多远</em></h2></div>
     <div class="arBody">
       <p class="stp">距离是 360° 的：身后、身侧的人也在影响你，眼睛和手机镜头只看到前面一小块（<span style="color:var(--ink)">白色扇形</span>）。灰色空心柱 = 实际站的位置，彩色实心柱 = 加上交流后<b>感觉</b>的位置。</p>
-      <div class="arRow" role="group" aria-label="场景"><button data-s="metro">地铁站台</button><button data-s="cafe">咖啡馆</button><button data-s="walk">一个人散步 + 远方视频</button><button data-s="empty">清空自己摆</button><button id="arGsvB">多伦多街景（实拍）</button><button id="arReal">11/29 实测（多伦多）</button><button id="arImp" title="选手机 app 导出的 JSON 或 Mac 视频分析的 hd_import_*.json。只在你的浏览器里读，不上传">导入我的走路数据</button><input type="file" id="arFile" accept=".json,application/json" hidden></div>
+      <div class="arRow" role="group" aria-label="场景"><button data-s="metro">地铁站台</button><button data-s="cafe">咖啡馆</button><button data-s="walk">一个人散步 + 远方视频</button><button data-s="empty">清空自己摆</button><button id="arReal">11/29 实测（多伦多）</button><button id="arImp" title="选手机 app 导出的 JSON 或 Mac 视频分析的 hd_import_*.json。只在你的浏览器里读，不上传">导入我的走路数据</button><input type="file" id="arFile" accept=".json,application/json" hidden></div>
       <div class="arDay" id="arDay" hidden><div class="stctl"><span class="arL" id="arT0">—</span><input id="arT" type="range" min="0" max="0" value="0" aria-label="时间"><span class="arL" id="arT1">—</span></div><div class="arRow"><button id="arPlay">▶ 播放这一天</button><span class="arL" id="arNow"></span></div><div id="arDaySum"></div></div>
-      <div class="arRow" id="arGsvRow" hidden></div><p class="stp" id="arGsvCap" hidden></p>
-      <div class="arRow" id="arPs" role="group" aria-label="个人空间问卷"><span class="arL">各国谈话距离（问卷）</span></div><p class="stp" id="arPsCap" style="margin-top:-2px"></p>
+            <div class="arRow" id="arPs" role="group" aria-label="个人空间问卷"><span class="arL">各国谈话距离（问卷）</span></div><p class="stp" id="arPsCap" style="margin-top:-2px"></p>
       <div class="stctl"><span class="arL">只算身体距离</span><input id="arW" type="range" min="0" max="100" value="100" aria-label="交流的作用"><span class="arL">加上交流</span></div>
       <div class="arRow"><button id="arFov" aria-pressed="false">只看眼前（视野 70°）</button><button id="arSpin" aria-pressed="true">自动旋转</button><button id="arStack" aria-pressed="false" hidden>整段叠高（按时间）</button></div>
       <div class="arSum" id="arSum"></div>
       <div class="arList" id="arList"></div>
       <div class="arLeg" id="arLeg"></div>
+      <div id="arGsvStat" style="margin-top:12px"></div>
     </div>
     <div class="cap"><b>感觉距离 = 身体距离和“这种交流对应的霍尔距离”之间取折中</b><span>圈 = Edward Hall 的四个距离：亲密 0.45 m、个人 1.2 m、社交 3.6 m、公共 7.6 m。说话、对视、触碰、视频把人拉到对应的圈，戴耳机低头看手机把人推远。公式 感觉 = 身体^(1−w) × 交流圈^w，w 由上面的滑杆控制；系数是假设，不是测量，之后可以用你走路录的数据和问卷来校准。径向是对数刻度，12 m 以外压到最外圈（远方）。</span></div>
   </div>
@@ -994,7 +994,7 @@ const ARS={
   empty:[]};
 function arPerceived(p){const t=IT[p.it],d=p.d,w=AR.w;if(t.push)return d*Math.pow(t.push,w);if(!t.zone||t.zone>=d)return d;return Math.pow(d,1-w)*Math.pow(t.zone,w)}
 const RMAX=12; function arR(d){return Math.min(1.08,Math.log(1+d/0.3)/Math.log(1+RMAX/0.3))} // 0..1 radial (log); >12 m → edge
-function arSet(name){AR.scene=name;AR.gsv=null;if($('arGsvRow')){$('arGsvRow').hidden=true;$('arGsvCap').hidden=true;$('arGsvB').setAttribute('aria-pressed',false)}if($('arHint'))$('arHint').textContent='拖动转视角 · 滚轮缩放 · 点地面加一个人 · 点人换交流方式';AR.day=null;AR.dots=null;AR.stack=false;if($('arStack')){$('arStack').hidden=true;$('arStack').setAttribute('aria-pressed',false)}if($('arDay'))$('arDay').hidden=true;AR.people=ARS[name].map(([d,a,it])=>({d,a:a*Math.PI/180,it}));AR.sel=-1;document.querySelectorAll('#pageAround [data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===name));arPanel();arDraw()}
+function arSet(name){AR.scene=name;AR.gsv=null;if($('arHint'))$('arHint').textContent='拖动转视角 · 滚轮缩放 · 点地面加一个人 · 点人换交流方式';AR.day=null;AR.dots=null;AR.stack=false;if($('arStack')){$('arStack').hidden=true;$('arStack').setAttribute('aria-pressed',false)}if($('arDay'))$('arDay').hidden=true;AR.people=ARS[name].map(([d,a,it])=>({d,a:a*Math.PI/180,it}));AR.sel=-1;document.querySelectorAll('#pageAround [data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===name));arPanel();arDraw()}
 function arProj(x,y,z,W,H){ // world: x right, y forward, z up (units: radial 0..1)
   const cy=Math.cos(AR.yaw),sy=Math.sin(AR.yaw),X=x*cy-y*sy,Y=x*sy+y*cy,cp=Math.cos(AR.pitch),sp=Math.sin(AR.pitch);
   const Yv=Y*cp-z*sp, Zv=Y*sp+z*cp, s=Math.min(W*.45,H*.5)*AR.zoom, f=3.2/(3.2+Yv*.6);
@@ -1069,15 +1069,10 @@ function arPsSet(k){AR.ps=k;document.querySelectorAll('#arPs button').forEach(b=
 function arPsInit(){const r=$('arPs');if(r.dataset.ok)return;r.dataset.ok=1;r.insertAdjacentHTML('beforeend',Object.keys(PSPACE).map(k=>`<button data-ps="${k}">${PSPACE[k][3]}</button>`).join('')+'<button data-ps="off">关</button>');
   r.querySelectorAll('button').forEach(b=>b.onclick=()=>{AR.psManual=true;arPsSet(b.dataset.ps==='off'?null:b.dataset.ps)});arPsSet(PS_CITY[cur]||'us')}
 let GSV360=null;
-async function arGsvOn(){if(!GSV360){try{GSV360=await (await fetch('data/toronto_360.json')).json()}catch(e){return}}
-  const r=$('arGsvRow');if(!r.dataset.ok){r.dataset.ok=1;r.innerHTML=GSV360.ex.map((e,i)=>`<button data-g="${i}">${esc(e.l)}</button>`).join('');r.querySelectorAll('button').forEach(b=>b.onclick=()=>arGsvPick(+b.dataset.g))}
-  arGsvPick(AR.gsvLast||0)}
-function arGsvPick(i){arSet('empty');document.querySelectorAll('#pageAround [data-s]').forEach(b=>b.setAttribute('aria-pressed',false));AR.gsv=i;AR.gsvLast=i;$('arGsvB').setAttribute('aria-pressed',true);$('arGsvRow').hidden=false;$('arGsvCap').hidden=false;
-  $('arGsvRow').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.g===i));
-  const e=GSV360.ex[i],pd=GSV360.pdirs,n=GSV360.n,lab=['天空','建筑/墙','植被','道路','人行道','行人','车辆','其他'];
-  $('arGsvCap').innerHTML=`一个真实街景点（约 ${e.lat}, ${e.lon}）四个方向的画面构成：每个扇形从里到外依次是<span style="color:var(--near)">行人</span>、<span style="color:var(--far)">车辆</span>、人行道、道路、建筑、植被、天空，长度 = 这个方向画面里的占比。北在前方。<br>已分割的 ${n.toLocaleString()} 个点（多伦多南部，约占全部街景点的 34%）里：${Math.round(pd[0]*100)}% 四个方向都看不到行人；看得到行人的点中，${Math.round(pd[1]/(1-pd[0])*100)}% 只在一个方向有人。也就是说人多半只在你的一侧。来源：Google 街景 2024–26，Mask2Former 分割，画面占比不是人数。`;
-  $('arList').innerHTML='<table style="width:100%;font-size:12px;border-collapse:collapse"><tr style="color:var(--dim)"><td>方向</td><td>行人</td><td>车辆</td><td>建筑</td><td>植被</td><td>天空</td></tr>'+e.h.map((v,hi)=>`<tr><td>${['北','东','南','西'][hi]}</td><td style="color:var(--near)">${(v[5]*100).toFixed(1)}%</td><td style="color:var(--far)">${(v[6]*100).toFixed(1)}%</td><td>${Math.round(v[1]*100)}%</td><td>${Math.round(v[2]*100)}%</td><td>${Math.round(v[0]*100)}%</td></tr>`).join('')+'</table><p class="stp" style="margin-top:6px">在这个模式里，扇形长度是画面占比，不是距离；地上的距离圈只作参照。</p>';
-  $('arSum').innerHTML='';arDraw()}
+async function arGsvStat(){if(!GSV360){try{GSV360=await (await fetch('data/toronto_360.json')).json()}catch(e){return}}
+  const pd=GSV360.pdirs,n=GSV360.n,k=[0,1,2,3,4],mx=Math.max(...k.map(i=>pd[i]));
+  $('arGsvStat').innerHTML=`<div style="font-size:12px;color:var(--ink);margin-bottom:4px">真实街景：身边几个方向有人（多伦多）</div>`+k.map(i=>`<div style="display:grid;grid-template-columns:78px 1fr 40px;align-items:center;gap:6px;font-size:11.5px;margin:2px 0"><span style="color:var(--dim)">${i===0?'四周都没人':i+' 个方向有人'}</span><span style="height:9px;background:${i===1?'var(--near)':i===0?'#3a3a37':'#8d8d87'};width:${pd[i]/mx*100}%"></span><span>${Math.round(pd[i]*100)}%</span></div>`).join('')+
+  `<p class="stp" style="margin-top:6px">站在多伦多街上，往东南西北各看一眼：${Math.round(pd[0]*100)}% 的地点四周都看不到人；能看到人的地点里，${Math.round(pd[1]/(1-pd[0])*100)}% 只有一个方向有人。身边的人通常只在你的一侧，而不是围着你。来源：Google 街景 2024–26 的 ${n.toLocaleString()} 个点（多伦多南部，约占全部的 34%），Mask2Former 分割，“有人” = 画面里行人像素 &gt; 0.1%。只有多伦多有分方向的数据。</p>`}
 function arLegend(){$('arLeg').innerHTML=`<span style="color:var(--near)">●</span> 交流后感觉更近 <span style="color:var(--far)">●</span> 感觉更远（低头看手机） <span>●</span> 没变化 · <span style="color:#8d8d87">○</span> 实际位置`}
 function arTick(){if(AR.spin&&!AR.drag&&!$('pageAround').hidden){AR.yaw+=.0025;arDraw()}requestAnimationFrame(arTick)}
 function arGo(to){const w0=AR.w,t0=performance.now();const st=n=>{const p=Math.min(1,(n-t0)/900),e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;AR.w=w0+(to-w0)*e;$('arW').value=Math.round(AR.w*100);arPanel();arDraw();if(p<1)requestAnimationFrame(st)};requestAnimationFrame(st)}
@@ -1096,7 +1091,7 @@ function arGo(to){const w0=AR.w,t0=performance.now();const st=n=>{const p=Math.m
   $('arSpin').onclick=()=>{AR.spin=!AR.spin;$('arSpin').setAttribute('aria-pressed',AR.spin)};
   $('arStack').onclick=()=>{AR.stack=!AR.stack;$('arStack').setAttribute('aria-pressed',AR.stack);if(AR.stack){AR.pitch=Math.min(AR.pitch,.55)}arDraw()};
   document.querySelectorAll('#pageAround [data-s]').forEach(b=>b.onclick=()=>{arSet(b.dataset.s);if(b.dataset.s!=='empty'){AR.w=0;$('arW').value=0;arGo(1)}});
-  arLegend();arPsInit();$('arGsvB').onclick=arGsvOn;arSet('metro');requestAnimationFrame(arTick);
+  arLegend();arPsInit();arGsvStat();arSet('metro');requestAnimationFrame(arTick);
 })();
 function arEnter(){if(!AR.psManual)arPsSet(PS_CITY[cur]||'us');arDraw();cvEnter()}
 // ---- CURVE: daily nearest-person distance (walk app) ----
